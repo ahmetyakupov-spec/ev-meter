@@ -183,10 +183,9 @@ function fmt(n, dec) {
   return i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (f ? ',' + f : '');
 }
 function money(n) {
+  // тенге: целые — без дробной части, иначе ровно два знака, как в таблице (1 359 ₸, 3 942,90 ₸)
   const r = Math.round(n * 100) / 100;
-  if (r === Math.round(r)) return fmt(r, 0);
-  if (Math.round(r * 10) / 10 === r) return fmt(r, 1);
-  return fmt(r, 2);
+  return r === Math.round(r) ? fmt(r, 0) : fmt(r, 2);
 }
 // Показание с тем числом знаков после запятой, какое есть (до 3): 2966.26 → «2 966,26»
 function fmtR(n) {
@@ -671,6 +670,36 @@ function totalHtml(v) {
     <div style="text-align:right"><div class="s">Сумма</div><div class="big num">${v.sum !== null ? money(v.sum) : '—'} ₸</div></div>`;
 }
 
+// Фактический итог за всё время: кВт·ч, тенге и число зарядок, отдельно работа и ЖК.
+function totalsCard(s) {
+  let t = s.totals;
+  if (!t) { // старый сервер без итога — считаем по месяцам, которые пришли
+    const z = () => ({ kwh: 0, sum: 0, count: 0 });
+    t = { kwh: 0, sum: 0, count: 0, work: z(), zhk: z() };
+    s.months.forEach((m) => {
+      t.kwh += m.kwh; t.sum += m.sum; t.count += m.count;
+      ['work', 'zhk'].forEach((p) => { if (m[p]) { t[p].kwh += m[p].kwh || 0; t[p].sum += m[p].sum || 0; t[p].count += m[p].count || 0; } });
+    });
+  }
+  const w = t.work || { kwh: 0, sum: 0, count: 0 }, z = t.zhk || { kwh: 0, sum: 0, count: 0 };
+  return `<div class="card month">
+    <div class="k">Итог за всё время · ${t.count} ${plural(t.count, 'зарядка', 'зарядки', 'зарядок')}</div>
+    <div class="big num">${kwh2(t.kwh)} <small>кВт·ч</small></div>
+    <div class="row"><span><b class="num">${money(t.sum)} ₸</b></span></div>
+    <div class="split num">
+      <div class="w">Работа<b>${kwh2(w.kwh)} кВт·ч</b>${money(w.sum)} ₸</div>
+      <div class="z">ЖК<b>${kwh2(z.kwh)} кВт·ч</b>${money(z.sum)} ₸</div>
+    </div></div>`;
+}
+
+// Итоги по месяцам: новые сверху.
+function monthsTable(s) {
+  if (!s.months.length) return '';
+  const rows = s.months.slice().reverse().map((m) => `<div class="it"><span class="d">${monthLabel(m.key)}</span>
+    <span class="r num"><b>${kwh2(m.kwh)} кВт·ч</b>${money(m.sum)} ₸</span></div>`).join('');
+  return `<div class="card list" style="padding:2px 14px"><div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">По месяцам</div>${rows}</div>`;
+}
+
 function viewHistory() {
   const s = S.summary;
   if (!s) return `${tabs()}<div class="notice">Загружаю…</div>`;
@@ -698,7 +727,8 @@ function viewHistory() {
   const list = s.recent.length
     ? s.recent.map((r) => `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place === 'zhk' ? 'zhk' : 'work'}">${r.place === 'zhk' ? 'ЖК' : 'Работа'}</span></span><span class="r num"><b>${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸</span></div>`).join('')
     : '<div class="empty">Записей пока нет</div>';
-  return `${tabs()}<div class="card">${chart}</div>
+  return `${tabs()}${totalsCard(s)}<div class="card">${chart}</div>
+    ${monthsTable(s)}
     <div class="card list" style="padding:2px 14px">${list}</div>
     <div class="spacer"></div>
     <button class="btn ghost" data-act="sheet">Открыть Google Таблицу</button>`;
