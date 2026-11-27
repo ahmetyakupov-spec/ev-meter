@@ -182,7 +182,9 @@ async function compress(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error('Не удалось открыть фото')); i.src = url; });
-    const max = 1600, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    // 1280 px по длинной стороне: Gemini всё равно уменьшает фото примерно до этого размера,
+    // а файл меньше — загрузка быстрее. Цифрам дисплея этого хватает с запасом.
+    const max = 1280, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -239,7 +241,9 @@ async function process(which, file) {
     slot.dataUrl = await compress(file);
     slot.b64 = slot.dataUrl.split(',')[1];
     render();
+    const t0 = Date.now();
     const r = await api('recognize', { image: slot.b64 });
+    slot.ms = Date.now() - t0;
     slot.value = r.reading; slot.box = r.box;
     slot.status = r.reading === null ? 'manual' : (r.confidence === 'low' ? 'warn' : 'done');
     if (slot.status !== 'done') slot.error = r.reading === null ? 'Цифры не прочитаны, введите вручную' : 'Проверьте цифры';
@@ -391,7 +395,7 @@ function slotBtn(which, title) {
   const thumb = s.dataUrl ? `<div class="th"><img src="${s.dataUrl}" alt=""></div>` : `<div class="ic">${ICON_CAM}</div>`;
   let sub = 'Выбрать из галереи', right = '';
   if (s.status === 'loading') { sub = s.dataUrl ? 'Распознаю цифры…' : 'Открываю фото…'; right = '<div class="spin" aria-label="Загрузка"></div>'; }
-  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано'; right = `<div class="v num">${fmtR(s.value)}</div>`; }
+  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''); right = `<div class="v num">${fmtR(s.value)}</div>`; }
   else if (s.status === 'manual') { sub = s.error || 'Введите вручную'; }
   return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div></div>${right}
     <input type="file" accept="image/*" multiple data-pick="${which}" aria-label="${title}"></label>`;
