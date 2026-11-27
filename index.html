@@ -167,11 +167,17 @@ function toast(text, ms) {
 }
 
 async function api(action, data) {
-  const res = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ action, initData: tg ? tg.initData : '' }, data || {})),
-  });
+  let res;
+  try {
+    res = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, initData: tg ? tg.initData : '' }, data || {})),
+    });
+  } catch (e) {
+    // «Load failed» в Safari: соединение оборвалось или сервер слишком долго не отвечал.
+    throw new Error('Нет ответа от сервера. Проверьте интернет и выберите фото ещё раз.');
+  }
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
   return json;
@@ -233,6 +239,39 @@ async function onPick(which, input) {
   }
 }
 
+/**
+ * Основная модель + страховка. Если основная не ответила за 15 с или вернула ошибку,
+ * параллельно запускается облегчённая модель; берём первый ответ, в котором есть цифры.
+ */
+const LITE_AFTER_MS = 15000;
+function recognizeRace(b64) {
+  return new Promise((resolve, reject) => {
+    let settled = false, pending = 0, liteStarted = false, best = null, lastErr = null, timer = null;
+    const win = (r) => { settled = true; clearTimeout(timer); resolve(r); };
+    const finish = () => {
+      if (settled || pending > 0) return;
+      settled = true; clearTimeout(timer);
+      best ? resolve(best) : reject(lastErr || new Error('Не удалось распознать, введите цифры вручную'));
+    };
+    const startLite = () => { if (!liteStarted && !settled) { liteStarted = true; run('lite'); } };
+    const run = (model) => {
+      pending++;
+      api('recognize', { image: b64, model }).then((r) => {
+        pending--;
+        if (settled) return;
+        if (r.reading !== null) return win(r);
+        best = best || r; startLite(); finish();
+      }, (e) => {
+        pending--;
+        if (settled) return;
+        lastErr = lastErr || e; startLite(); finish(); // показываем первую ошибку — обычно основной модели
+      });
+    };
+    timer = setTimeout(startLite, LITE_AFTER_MS);
+    run('main');
+  });
+}
+
 async function process(which, file) {
   const slot = S.slots[which] = blankSlot();
   slot.status = 'loading'; render();
@@ -242,11 +281,13 @@ async function process(which, file) {
     slot.b64 = slot.dataUrl.split(',')[1];
     render();
     const t0 = Date.now();
-    const r = await api('recognize', { image: slot.b64 });
+    const r = await recognizeRace(slot.b64);
     slot.ms = Date.now() - t0;
+    slot.lite = r.pass === 'запасная модель';
     slot.value = r.reading; slot.box = r.box;
     slot.status = r.reading === null ? 'manual' : (r.confidence === 'low' ? 'warn' : 'done');
     if (slot.status !== 'done') slot.error = r.reading === null ? 'Цифры не прочитаны, введите вручную' : 'Проверьте цифры';
+    if (slot.status === 'done' && slot.lite) { slot.status = 'warn'; slot.error = 'Google был перегружен, прочитано запасной моделью — проверьте цифры'; }
   } catch (e) {
     slot.status = slot.dataUrl ? 'manual' : 'empty';
     slot.error = e.message;
