@@ -141,6 +141,13 @@ function money(n) {
   if (Math.round(r * 10) / 10 === r) return fmt(r, 1);
   return fmt(r, 2);
 }
+// Показание с тем числом знаков после запятой, какое есть (до 3): 2966.26 → «2 966,26»
+function fmtR(n) {
+  if (n === null || n === undefined || !isFinite(n)) return '—';
+  const s = String(Math.round(Number(n) * 1000) / 1000);
+  return fmt(n, s.indexOf('.') < 0 ? 0 : s.split('.')[1].length);
+}
+const kwh2 = (n) => fmtR(Math.round(n * 100) / 100);
 function parseNum(v) {
   if (typeof v === 'number') return v;
   const n = parseFloat(String(v || '').replace(/[\s ]/g, '').replace(',', '.'));
@@ -265,7 +272,7 @@ async function drawReceipt(d) {
   x.font = mono(500, 14); x.fillText(d.dateText, W / 2, 70);
   const dash = (y) => { x.save(); x.strokeStyle = '#9a9a9a'; x.setLineDash([5, 4]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(P, y); x.lineTo(W - P, y); x.stroke(); x.restore(); };
   dash(88);
-  const rows = [['До зарядки', fmt(d.before, 1)], ['После зарядки', fmt(d.after, 1)], ['Потреблено', fmt(d.kwh, 1) + ' кВт·ч'], ['Тариф', money(d.tariff) + ' ₸/кВт·ч']];
+  const rows = [['До зарядки', fmtR(d.before)], ['После зарядки', fmtR(d.after)], ['Потреблено', kwh2(d.kwh) + ' кВт·ч'], ['Тариф', money(d.tariff) + ' ₸/кВт·ч']];
   x.font = mono(500, 15);
   rows.forEach(([l, v], i) => {
     const y = rowsTop + 12 + i * gap;
@@ -338,7 +345,7 @@ async function save() {
     S.slots = { before: blankSlot(), after: blankSlot() };
     S.view = 'main';
     haptic('success');
-    toast('Записано: ' + fmt(r.kwh, 1) + ' кВт·ч, ' + money(r.sum) + ' ₸');
+    toast('Записано: ' + kwh2(r.kwh) + ' кВт·ч, ' + money(r.sum) + ' ₸');
   } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
 }
@@ -384,7 +391,7 @@ function slotBtn(which, title) {
   const thumb = s.dataUrl ? `<div class="th"><img src="${s.dataUrl}" alt=""></div>` : `<div class="ic">${ICON_CAM}</div>`;
   let sub = 'Выбрать из галереи', right = '';
   if (s.status === 'loading') { sub = s.dataUrl ? 'Распознаю цифры…' : 'Открываю фото…'; right = '<div class="spin" aria-label="Загрузка"></div>'; }
-  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано'; right = `<div class="v num">${fmt(s.value, 1)}</div>`; }
+  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано'; right = `<div class="v num">${fmtR(s.value)}</div>`; }
   else if (s.status === 'manual') { sub = s.error || 'Введите вручную'; }
   return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div></div>${right}
     <input type="file" accept="image/*" multiple data-pick="${which}" aria-label="${title}"></label>`;
@@ -414,8 +421,8 @@ function viewCheck() {
     <div class="photos">${photo('before', 'до')}${photo('after', 'после')}</div>
     <div class="card" style="padding:2px 14px">
       <div class="field"><label for="f-date">Дата зарядки</label><input id="f-date" type="datetime-local" value="${S.date}"></div>
-      <div class="field"><label for="f-before">До зарядки</label><input id="f-before" inputmode="decimal" value="${S.slots.before.value !== null ? fmt(parseNum(S.slots.before.value), 1).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
-      <div class="field"><label for="f-after">После зарядки</label><input id="f-after" inputmode="decimal" value="${S.slots.after.value !== null ? fmt(parseNum(S.slots.after.value), 1).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
+      <div class="field"><label for="f-before">До зарядки</label><input id="f-before" inputmode="decimal" value="${S.slots.before.value !== null ? fmtR(parseNum(S.slots.before.value)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
+      <div class="field"><label for="f-after">После зарядки</label><input id="f-after" inputmode="decimal" value="${S.slots.after.value !== null ? fmtR(parseNum(S.slots.after.value)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
       <div class="field"><span class="m">Тариф, ₸/кВт·ч</span><button class="tb num" data-act="tariff">${S.summary ? money(S.summary.tariff) : '—'} ${ICON_PEN}</button></div>
     </div>
     <div id="problem">${p.err ? `<div class="msg err">${p.err}</div>` : p.warn ? `<div class="msg warn">${p.warn}</div>` : ''}</div>
@@ -426,7 +433,7 @@ function viewCheck() {
     <button class="btn" data-act="save" ${busy || p.err ? 'disabled' : ''}>${S.busy === 'save' ? 'Записываю…' : 'Записать в таблицу'}</button>`;
 }
 function totalHtml(v) {
-  return `<div><div class="s">Потреблено</div><div class="big num">${fmt(v.kwh, 1)} кВт·ч</div></div>
+  return `<div><div class="s">Потреблено</div><div class="big num">${v.kwh !== null ? kwh2(v.kwh) : '—'} кВт·ч</div></div>
     <div style="text-align:right"><div class="s">Сумма</div><div class="big num">${v.sum !== null ? money(v.sum) : '—'} ₸</div></div>`;
 }
 
@@ -449,7 +456,7 @@ function viewHistory() {
     </svg>`;
   }
   const list = s.recent.length
-    ? s.recent.map((r) => `<div class="it"><span class="d">${dd(r.date)}</span><span class="r num"><b>${fmt(r.kwh, 1)} кВт·ч</b>${money(r.sum)} ₸</span></div>`).join('')
+    ? s.recent.map((r) => `<div class="it"><span class="d">${dd(r.date)}</span><span class="r num"><b>${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸</span></div>`).join('')
     : '<div class="empty">Записей пока нет</div>';
   return `${tabs()}<div class="card">${chart}</div>
     <div class="card list" style="padding:2px 14px">${list}</div>
