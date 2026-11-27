@@ -670,6 +670,22 @@ function totalHtml(v) {
     <div style="text-align:right"><div class="s">Сумма</div><div class="big num">${v.sum !== null ? money(v.sum) : '—'} ₸</div></div>`;
 }
 
+/* ---------- среднее потребление в день ---------- */
+const DAY = 24 * 3600 * 1000;
+function startOfDay(ms) { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+// сколько дней в месяце учитывать: прошлый месяц — целиком, текущий — по сегодняшний день включительно
+function monthDays(key) {
+  const [y, m] = key.split('-').map(Number), now = new Date();
+  if (y === now.getFullYear() && m === now.getMonth() + 1) return now.getDate();
+  return new Date(y, m, 0).getDate();
+}
+// за всё время: от дня первой зарядки по сегодня включительно
+function totalDays(s) {
+  const first = s.firstDate || (s.months.length ? new Date(+s.months[0].key.slice(0, 4), +s.months[0].key.slice(5) - 1, 1).getTime() : Date.now());
+  return Math.max(1, Math.round((startOfDay(Date.now()) - startOfDay(first)) / DAY) + 1);
+}
+const perDay = (kwh, days) => fmt(kwh / Math.max(1, days), 2);
+
 // Фактический итог за всё время: кВт·ч, тенге и число зарядок, отдельно работа и ЖК.
 function totalsCard(s) {
   let t = s.totals;
@@ -685,7 +701,8 @@ function totalsCard(s) {
   return `<div class="card month">
     <div class="k">Итог за всё время · ${t.count} ${plural(t.count, 'зарядка', 'зарядки', 'зарядок')}</div>
     <div class="big num">${kwh2(t.kwh)} <small>кВт·ч</small></div>
-    <div class="row"><span><b class="num">${money(t.sum)} ₸</b></span></div>
+    <div class="row"><span><b class="num">${money(t.sum)} ₸</b></span>
+      <span>в среднем <b class="num">${perDay(t.kwh, totalDays(s))} кВт·ч</b> в день · ${totalDays(s)} ${plural(totalDays(s), 'день', 'дня', 'дней')}</span></div>
     <div class="split num">
       <div class="w">Работа<b>${kwh2(w.kwh)} кВт·ч</b>${money(w.sum)} ₸</div>
       <div class="z">ЖК<b>${kwh2(z.kwh)} кВт·ч</b>${money(z.sum)} ₸</div>
@@ -695,7 +712,7 @@ function totalsCard(s) {
 // Итоги по месяцам: новые сверху.
 function monthsTable(s) {
   if (!s.months.length) return '';
-  const rows = s.months.slice().reverse().map((m) => `<div class="it"><span class="d">${monthLabel(m.key)}</span>
+  const rows = s.months.slice().reverse().map((m) => `<div class="it"><span class="d">${monthLabel(m.key)}<br><small class="num">≈ ${perDay(m.kwh, monthDays(m.key))} кВт·ч в день</small></span>
     <span class="r num"><b>${kwh2(m.kwh)} кВт·ч</b>${money(m.sum)} ₸</span></div>`).join('');
   return `<div class="card list" style="padding:2px 14px"><div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">По месяцам</div>${rows}</div>`;
 }
