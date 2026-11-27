@@ -19,6 +19,7 @@
   --accent-soft:color-mix(in srgb,var(--accent) 14%,transparent);
   --energy-soft:color-mix(in srgb,#e8a317 20%,transparent);
   --ok:#1f9d61; --err:#d64545; --wa:#128c4b;
+  --zhk:#0e9384; --zhk-soft:color-mix(in srgb,#0e9384 16%,transparent);
   --f-display:"Space Grotesk",Inter,system-ui,sans-serif;
   --f-body:Inter,system-ui,-apple-system,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
@@ -30,6 +31,33 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 
+.place{display:flex;gap:8px}
+.place button{flex:1;padding:10px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:.88rem;color:var(--muted)}
+.place button.work.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.place button.zhk.on{border-color:var(--zhk);color:var(--zhk);background:var(--zhk-soft)}
+.split{display:flex;gap:8px;margin-top:10px}
+.split div{flex:1;border-radius:10px;padding:7px 9px;font-size:.74rem;color:var(--muted)}
+.split div b{display:block;color:var(--fg);font-size:.92rem;font-weight:600}
+.split .w{background:var(--accent-soft)} .split .z{background:var(--zhk-soft)}
+.up.zhk-up{border-color:var(--zhk)}
+.up.zhk-up .ic{background:var(--zhk-soft);color:var(--zhk)}
+.zlist{display:flex;flex-direction:column;gap:8px}
+.zi{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:14px;padding:8px 10px;border:1.5px solid var(--line)}
+.zi.done{border-color:var(--zhk)} .zi.warn{border-color:#e8a317}
+.zi img{width:38px;height:56px;object-fit:cover;border-radius:6px;flex:none}
+.zi .t{font-weight:600;font-size:.86rem} .zi .s{font-size:.74rem;color:var(--muted)}
+.zi .x{margin-left:auto;color:var(--muted);font-size:1.1rem;padding:4px 8px}
+.btn.zhk{background:var(--zhk)}
+.zcard{background:var(--surface);border-radius:16px;padding:4px 14px 6px}
+.zhead{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.zhead img{width:32px;height:48px;object-fit:cover;border-radius:5px}
+.zhead .t{font-weight:600;font-size:.86rem} .zhead .s{font-size:.72rem;color:var(--muted)}
+.total.zhk-total{background:var(--zhk-soft)}
+.paid{font-size:.78rem;color:var(--zhk);font-weight:600;text-align:center;background:var(--surface);border-radius:10px;padding:8px}
+.tag{font-size:.66rem;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px}
+.tag.work{background:var(--accent-soft);color:var(--accent)} .tag.zhk{background:var(--zhk-soft);color:var(--zhk)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin-bottom:4px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
 .seg{display:flex;background:var(--surface);border-radius:12px;padding:3px}
 .seg button{flex:1;padding:8px;border-radius:9px;color:var(--muted);font-size:.85rem;font-weight:500}
 .seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -117,8 +145,12 @@ const qs = new URLSearchParams(location.search);
 let API = qs.get('api');
 try { if (API) localStorage.setItem('api', API); else API = localStorage.getItem('api'); } catch (e) {}
 
+let savedPlace = 'work';
+try { savedPlace = localStorage.getItem('place') === 'zhk' ? 'zhk' : 'work'; } catch (e) {}
 const S = {
-  view: 'main',            // main | check | history
+  view: 'main',            // main | check | checkZhk | history
+  place: savedPlace,       // work — счётчик на работе, zhk — станция Voltau в ЖК
+  zhk: [],                 // скриншоты Voltau: { id, dataUrl, b64, status, error, date, kwh, sum, tariff, minutes, station, ms }
   summary: null,
   slots: { before: blankSlot(), after: blankSlot() },
   date: null,
@@ -184,13 +216,14 @@ async function api(action, data) {
 }
 
 /* ---------- photos ---------- */
-async function compress(file) {
+async function compress(file, maxSide) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error('Не удалось открыть фото')); i.src = url; });
     // 1280 px по длинной стороне: Gemini всё равно уменьшает фото примерно до этого размера,
     // а файл меньше — загрузка быстрее. Цифрам дисплея этого хватает с запасом.
-    const max = 1280, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    // Скриншоты Voltau высокие и узкие, текст мелкий — им даём 2000 px.
+    const max = maxSide || 1280, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -244,7 +277,7 @@ async function onPick(which, input) {
  * параллельно запускается облегчённая модель; берём первый ответ, в котором есть цифры.
  */
 const LITE_AFTER_MS = 15000;
-function recognizeRace(b64) {
+function recognizeRace(b64, kind) {
   return new Promise((resolve, reject) => {
     let settled = false, pending = 0, liteStarted = false, best = null, lastErr = null, timer = null;
     const win = (r) => { settled = true; clearTimeout(timer); resolve(r); };
@@ -256,7 +289,7 @@ function recognizeRace(b64) {
     const startLite = () => { if (!liteStarted && !settled) { liteStarted = true; run('lite'); } };
     const run = (model) => {
       pending++;
-      api('recognize', { image: b64, model }).then((r) => {
+      api('recognize', { image: b64, model, kind: kind || 'meter' }).then((r) => {
         pending--;
         if (settled) return;
         if (r.reading !== null) return win(r);
@@ -293,6 +326,78 @@ async function process(which, file) {
     slot.error = e.message;
   }
   render();
+}
+
+/* ---------- ЖК: скриншоты из приложения Voltau ---------- */
+let zhkSeq = 0;
+function onPickZhk(input) {
+  const files = Array.from(input.files || []);
+  input.value = '';
+  files.forEach((f) => {
+    const item = { id: ++zhkSeq, status: 'loading', dataUrl: null, b64: null, error: null,
+      date: null, kwh: null, sum: null, tariff: null, minutes: null, station: '', ms: null };
+    S.zhk.push(item);
+    processZhk(item, f);
+  });
+  render();
+}
+
+async function processZhk(item, file) {
+  try {
+    item.dataUrl = await compress(file, 2000);
+    item.b64 = item.dataUrl.split(',')[1];
+    render();
+    const t0 = Date.now();
+    const r = await recognizeRace(item.b64, 'zhk');
+    item.ms = Date.now() - t0;
+    item.kwh = r.kwh; item.sum = r.sum; item.tariff = r.tariff; item.minutes = r.minutes; item.station = r.station || '';
+    item.date = r.date ? toLocalInput(r.date) : toLocalInput(file.lastModified || Date.now());
+    item.status = r.kwh === null ? 'manual' : (r.confidence === 'low' || r.pass === 'запасная модель' ? 'warn' : 'done');
+    if (item.status === 'manual') item.error = 'Не похоже на карточку зарядки. Введите данные вручную или удалите.';
+    else if (item.status === 'warn') item.error = 'Проверьте данные';
+  } catch (e) {
+    item.status = item.dataUrl ? 'manual' : 'error';
+    item.error = e.message;
+  }
+  render();
+}
+
+function zhkProblems(it) {
+  const kwh = parseNum(it.kwh), sum = parseNum(it.sum);
+  if (!it.date) return 'Укажите дату';
+  if (kwh === null || kwh <= 0) return 'Укажите, сколько кВт·ч заряжено';
+  if (sum === null || sum < 0) return 'Укажите сумму';
+  if (kwh > 150) return null; // большая, но возможная зарядка
+  return null;
+}
+
+async function saveZhkAll() {
+  const items = S.zhk.filter((it) => it.status !== 'loading');
+  const bad = items.map(zhkProblems).find(Boolean);
+  if (bad) { toast(bad); return; }
+  S.busy = 'saveZhk'; render();
+  let saved = 0, dups = 0, kwh = 0, sum = 0;
+  try {
+    for (const it of items) {
+      const r = await api('saveZhk', {
+        date: new Date(it.date).getTime(), kwh: parseNum(it.kwh), sum: parseNum(it.sum),
+        tariff: parseNum(it.tariff), minutes: it.minutes, image: it.b64,
+      });
+      S.summary = r.summary;
+      if (r.duplicate) dups++; else { saved++; kwh += r.kwh; sum += r.sum; }
+      S.zhk = S.zhk.filter((x) => x !== it);   // записанные сразу убираем, чтобы при ошибке не записать повторно
+    }
+    S.view = 'main';
+    haptic('success');
+    toast((saved ? 'Записано: ' + saved + ' · ' + kwh2(kwh) + ' кВт·ч · ' + money(sum) + ' ₸' : 'Новых зарядок нет') +
+      (dups ? '. Уже были в таблице: ' + dups : ''), 4500);
+  } catch (e) { haptic('error'); toast(e.message, 4500); }
+  S.busy = false; render();
+}
+
+function minutesText(m) {
+  if (m === null || m === undefined) return '—';
+  return Math.floor(m / 60) + ' ч ' + pad(Math.round(m % 60)) + ' мин';
 }
 
 /* ---------- receipt image (как на образце) ---------- */
@@ -422,11 +527,21 @@ function monthCard() {
   const s = S.summary;
   if (!s) return `<div class="card month"><div class="k">Загружаю данные…</div><div class="big num">— <small>кВт·ч</small></div></div>`;
   const c = s.current;
+  const w = c.work || { kwh: 0, sum: 0 }, z = c.zhk || { kwh: 0, sum: 0 };
   return `<div class="card month">
-    <div class="k">${monthLabel(c.key)} · на зарядку</div>
+    <div class="k">${monthLabel(c.key)} · всего на зарядку</div>
     <div class="big num">${fmt(c.kwh, 1)} <small>кВт·ч</small></div>
     <div class="row"><span><b class="num">${money(c.sum)} ₸</b></span><span><b>${c.count}</b> ${plural(c.count, 'зарядка', 'зарядки', 'зарядок')}</span>
-      <button class="tariff num" data-act="tariff" aria-label="Изменить тариф">${money(s.tariff)} ₸/кВт·ч ${ICON_PEN}</button></div></div>`;
+      <button class="tariff num" data-act="tariff" aria-label="Изменить тариф на работе">${money(s.tariff)} ₸/кВт·ч ${ICON_PEN}</button></div>
+    <div class="split num">
+      <div class="w">Работа<b>${fmt(w.kwh, 1)} кВт·ч</b>${money(w.sum)} ₸</div>
+      <div class="z">ЖК<b>${fmt(z.kwh, 1)} кВт·ч</b>${money(z.sum)} ₸</div>
+    </div></div>`;
+}
+function placeSwitch() {
+  return `<div class="place" role="tablist" aria-label="Где заряжались">
+    <button class="work ${S.place === 'work' ? 'on' : ''}" data-place="work">🏢 Работа</button>
+    <button class="zhk ${S.place === 'zhk' ? 'on' : ''}" data-place="zhk">🏠 ЖК</button></div>`;
 }
 function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c); }
 
@@ -442,10 +557,67 @@ function slotBtn(which, title) {
     <input type="file" accept="image/*" multiple data-pick="${which}" aria-label="${title}"></label>`;
 }
 
+const ICON_PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></svg>';
+
+function viewMainZhk() {
+  const loading = S.zhk.some((it) => it.status === 'loading');
+  const ready = S.zhk.length && !loading;
+  const list = S.zhk.map((it) => {
+    let sub = 'Распознаю…';
+    if (it.status === 'done' || it.status === 'warn') sub = (it.status === 'warn' ? it.error + ' · ' : '') + ddmmyyyy(new Date(it.date).getTime()) + ' · ' + money(parseNum(it.sum) || 0) + ' ₸';
+    else if (it.status !== 'loading') sub = it.error || 'Ошибка';
+    const title = it.status === 'loading' ? 'Скриншот' : (it.kwh !== null ? kwh2(parseNum(it.kwh)) + ' кВт·ч' : 'Не распознано');
+    return `<div class="zi ${it.status === 'done' ? 'done' : (it.status === 'loading' ? '' : 'warn')}">
+      ${it.dataUrl ? `<img src="${it.dataUrl}" alt="">` : ''}
+      <div><div class="t num">${title}</div><div class="s">${esc(sub)}</div></div>
+      ${it.status === 'loading' ? '<div class="spin" aria-label="Загрузка"></div>' : `<button class="x" data-zdel="${it.id}" aria-label="Удалить">✕</button>`}
+    </div>`;
+  }).join('');
+  return `${tabs()}${monthCard()}${placeSwitch()}
+    ${S.zhk.length ? `<div class="zlist">${list}</div>` : ''}
+    <label class="up zhk-up"><div class="ic">${ICON_PHONE}</div>
+      <div><div class="t">${S.zhk.length ? 'Добавить ещё скриншот' : 'Скриншот из Voltau'}</div><div class="s">Можно выбрать несколько сразу</div></div>
+      <input type="file" accept="image/*" multiple data-pickzhk="1" aria-label="Скриншот из Voltau"></label>
+    <div class="hint">В Voltau: История платежей → нажать на зарядку → сделать скриншот</div>
+    <div class="spacer"></div>
+    <button class="btn zhk" data-act="checkZhk" ${ready ? '' : 'disabled'}>Проверить${S.zhk.length > 1 ? ' (' + S.zhk.length + ')' : ''}</button>`;
+}
+
+function viewCheckZhk() {
+  const busy = !!S.busy;
+  let kwh = 0, sum = 0;
+  const cards = S.zhk.map((it, i) => {
+    kwh += parseNum(it.kwh) || 0; sum += parseNum(it.sum) || 0;
+    const p = zhkProblems(it);
+    return `<div class="zcard">
+      <div class="zhead">${it.dataUrl ? `<img src="${it.dataUrl}" alt="">` : ''}
+        <div><div class="t">${esc(it.station || 'Зарядка в ЖК')}</div><div class="s">${it.ms ? 'распознано за ' + (it.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''}</div></div>
+        <button class="x" data-zdel="${it.id}" aria-label="Удалить" style="margin-left:auto;color:var(--muted);padding:4px 8px">✕</button></div>
+      <div class="field"><label for="zk-${i}-date">Дата</label><input id="zk-${i}-date" data-zi="${i}" data-zf="date" type="datetime-local" value="${it.date || ''}"></div>
+      <div class="field"><label for="zk-${i}-kwh">Заряжено, кВт·ч</label><input id="zk-${i}-kwh" data-zi="${i}" data-zf="kwh" inputmode="decimal" value="${it.kwh !== null ? fmtR(parseNum(it.kwh)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
+      <div class="field"><label for="zk-${i}-sum">Оплачено, ₸</label><input id="zk-${i}-sum" data-zi="${i}" data-zf="sum" inputmode="decimal" value="${it.sum !== null ? money(parseNum(it.sum)).replace(/ /g, ' ') : ''}" placeholder="0"></div>
+      <div class="field"><span class="m">Тариф · время</span><span class="num" style="font-family:var(--f-mono);font-weight:700">${it.tariff ? money(it.tariff) + ' ₸' : '—'} · ${minutesText(it.minutes)}</span></div>
+      ${p ? `<div class="msg err" style="margin:6px 0">${p}</div>` : ''}
+    </div>`;
+  }).join('');
+  const anyErr = S.zhk.some(zhkProblems);
+  return `${cards}
+    <div class="total zhk-total" id="ztotal">${zhkTotalHtml(kwh, sum)}</div>
+    <div class="paid">✓ Уже оплачено в Voltau, чек не нужен</div>
+    <div class="hint">Нажмите на цифру, чтобы исправить</div>
+    <div class="spacer"></div>
+    <button class="btn zhk" data-act="saveZhk" ${busy || anyErr || !S.zhk.length ? 'disabled' : ''}>${S.busy === 'saveZhk' ? 'Записываю…' : 'Записать в таблицу' + (S.zhk.length > 1 ? ' (' + S.zhk.length + ')' : '')}</button>`;
+}
+function zhkTotalHtml(kwh, sum) {
+  return `<div><div class="s">Заряжено${S.zhk.length > 1 ? ' всего' : ''}</div><div class="big num">${kwh2(kwh)} кВт·ч</div></div>
+    <div style="text-align:right"><div class="s">Оплачено</div><div class="big num">${money(sum)} ₸</div></div>`;
+}
+
 function viewMain() {
+  if (S.place === 'zhk') return viewMainZhk();
   const ready = S.slots.before.dataUrl && S.slots.after.dataUrl &&
     S.slots.before.status !== 'loading' && S.slots.after.status !== 'loading';
-  return `${tabs()}${monthCard()}
+  return `${tabs()}${monthCard()}${placeSwitch()}
     ${slotBtn('before', 'Фото до зарядки')}
     ${slotBtn('after', 'Фото после зарядки')}
     <div class="hint">Можно выбрать сразу два фото, порядок определится по времени съёмки</div>
@@ -488,20 +660,26 @@ function viewHistory() {
   const months = s.months.slice(-6);
   let chart = '<div class="empty">Здесь появится график, когда будет первая запись</div>';
   if (months.length) {
+    // Три кривые: всего (толстая), работа и ЖК — в одном масштабе.
     const W = 300, H = 130, padX = 22, top = 22, bottom = 108;
     const max = Math.max(...months.map((m) => m.kwh)) || 1;
     const step = months.length > 1 ? (W - padX * 2) / (months.length - 1) : 0;
-    const pts = months.map((m, i) => [months.length > 1 ? padX + i * step : W / 2, bottom - (m.kwh / max) * (bottom - top - 8)]);
-    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Расход по месяцам">
+    const x = (i) => months.length > 1 ? padX + i * step : W / 2;
+    const y = (v) => bottom - (v / max) * (bottom - top - 8);
+    const line = (get, color, width) => months.length > 1
+      ? `<polyline fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" points="${months.map((m, i) => x(i) + ',' + y(get(m))).join(' ')}"/>` : '';
+    const wk = (m) => (m.work ? m.work.kwh : 0), zk = (m) => (m.zhk ? m.zhk.kwh : 0);
+    chart = `<div class="legend"><span><i style="background:var(--fg)"></i>Всего</span><span><i style="background:var(--accent)"></i>Работа</span><span><i style="background:var(--zhk)"></i>ЖК</span></div>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Расход по месяцам">
       <line x1="0" y1="${bottom}" x2="${W}" y2="${bottom}" stroke="var(--line)"/>
-      ${pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p) => p.join(',')).join(' ')}"/>` : ''}
-      ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 4.5 : 3}" fill="${i === pts.length - 1 ? 'var(--accent)' : 'var(--surface)'}" stroke="var(--accent)" stroke-width="2"/>
-        <text x="${p[0]}" y="${p[1] - 9}" text-anchor="middle" class="vl">${Math.round(months[i].kwh)}</text>
-        <text x="${p[0]}" y="${H - 6}" text-anchor="middle">${MON_SHORT[+months[i].key.slice(5) - 1]}</text>`).join('')}
+      ${line(wk, 'var(--accent)', 2)}${line(zk, 'var(--zhk)', 2)}${line((m) => m.kwh, 'var(--fg)', 2.5)}
+      ${months.map((m, i) => `<circle cx="${x(i)}" cy="${y(m.kwh)}" r="${i === months.length - 1 ? 4.5 : 3}" fill="${i === months.length - 1 ? 'var(--fg)' : 'var(--surface)'}" stroke="var(--fg)" stroke-width="2"/>
+        <text x="${x(i)}" y="${y(m.kwh) - 9}" text-anchor="middle" class="vl">${Math.round(m.kwh)}</text>
+        <text x="${x(i)}" y="${H - 6}" text-anchor="middle">${MON_SHORT[+m.key.slice(5) - 1]}</text>`).join('')}
     </svg>`;
   }
   const list = s.recent.length
-    ? s.recent.map((r) => `<div class="it"><span class="d">${dd(r.date)}</span><span class="r num"><b>${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸</span></div>`).join('')
+    ? s.recent.map((r) => `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place === 'zhk' ? 'zhk' : 'work'}">${r.place === 'zhk' ? 'ЖК' : 'Работа'}</span></span><span class="r num"><b>${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸</span></div>`).join('')
     : '<div class="empty">Записей пока нет</div>';
   return `${tabs()}<div class="card">${chart}</div>
     <div class="card list" style="padding:2px 14px">${list}</div>
@@ -527,9 +705,11 @@ function render() {
     return;
   }
   const keepFocus = document.activeElement && document.activeElement.id;
-  let html = S.view === 'check' ? viewCheck() : S.view === 'history' ? viewHistory() : viewMain();
+  let html = S.view === 'check' ? viewCheck() : S.view === 'checkZhk' ? viewCheckZhk() : S.view === 'history' ? viewHistory() : viewMain();
   app.innerHTML = html + sheetHtml();
-  if (S.view === 'check') { drawBoxes(); tg.BackButton.show(); } else tg.BackButton.hide();
+  if (S.view === 'check') { drawBoxes(); tg.BackButton.show(); }
+  else if (S.view === 'checkZhk') tg.BackButton.show();
+  else tg.BackButton.hide();
   if (S.sheet && keepFocus !== 'tariff') { const t = $('#tariff'); if (t) setTimeout(() => t.focus(), 50); }
 }
 
@@ -554,10 +734,20 @@ function drawBoxes() {
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (go) { S.view = go.dataset.go; render(); return; }
+  const pl = e.target.closest('[data-place]');
+  if (pl) { S.place = pl.dataset.place; try { localStorage.setItem('place', S.place); } catch (err) {} render(); return; }
+  const zd = e.target.closest('[data-zdel]');
+  if (zd) {
+    S.zhk = S.zhk.filter((it) => String(it.id) !== zd.dataset.zdel);
+    if (S.view === 'checkZhk' && !S.zhk.length) S.view = 'main';
+    render(); return;
+  }
   const a = e.target.closest('[data-act]');
   if (!a || a.disabled) return;
   const act = a.dataset.act;
   if (act === 'check') goCheck();
+  else if (act === 'checkZhk') { S.view = 'checkZhk'; render(); window.scrollTo(0, 0); }
+  else if (act === 'saveZhk') saveZhkAll();
   else if (act === 'tariff') { S.sheet = true; render(); }
   else if (act === 'close') { S.sheet = false; render(); }
   else if (act === 'saveTariff') saveTariff();
@@ -568,8 +758,20 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const p = e.target.closest('[data-pick]');
   if (p) onPick(p.dataset.pick, p);
+  if (e.target.closest('[data-pickzhk]')) onPickZhk(e.target);
 });
 document.addEventListener('input', (e) => {
+  const zi = e.target.dataset && e.target.dataset.zi;
+  if (zi !== undefined) {
+    // поле на экране проверки ЖК: обновляем данные и итог без полной перерисовки
+    const it = S.zhk[Number(zi)]; if (!it) return;
+    it[e.target.dataset.zf] = e.target.value;
+    let kwh = 0, sum = 0; S.zhk.forEach((x) => { kwh += parseNum(x.kwh) || 0; sum += parseNum(x.sum) || 0; });
+    $('#ztotal').innerHTML = zhkTotalHtml(kwh, sum);
+    const btn = document.querySelector('[data-act="saveZhk"]');
+    if (btn) btn.disabled = !!S.busy || S.zhk.some(zhkProblems);
+    return;
+  }
   const id = e.target.id;
   if (id === 'f-before') S.slots.before.value = e.target.value;
   else if (id === 'f-after') S.slots.after.value = e.target.value;
@@ -586,7 +788,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 
 if (tg) {
   tg.ready(); tg.expand();
-  tg.BackButton.onClick(() => { if (S.sheet) S.sheet = false; else S.view = 'main'; render(); });
+  tg.BackButton.onClick(() => { if (S.sheet) S.sheet = false; else S.view = 'main'; render(); }); // из проверки ЖК скриншоты сохраняются в списке
 }
 render();
 if (API && tg && tg.initData) loadSummary();
