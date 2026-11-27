@@ -58,6 +58,19 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .tag.work{background:var(--accent-soft);color:var(--accent)} .tag.zhk{background:var(--zhk-soft);color:var(--zhk)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin-bottom:4px}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+/* просмотр фото на весь экран со сверкой и правкой цифр */
+.viewer{position:fixed;inset:0;z-index:30;background:#0b0f14;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.vtop{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;padding:10px 14px;font-weight:600;font-size:.92rem}
+.vtop button{color:#fff;background:rgba(255,255,255,.12);border-radius:10px;padding:7px 12px;font-size:.85rem}
+.vimg{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.vwrap{position:relative;width:100%;margin:0 auto}
+.vwrap.zoom{width:300%}
+.vwrap img{display:block;width:100%;height:auto}
+.vwrap .vbox{position:absolute;border:2.5px solid #e8a317;border-radius:4px;pointer-events:none}
+.vpanel{background:var(--surface);padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;display:flex;flex-direction:column;gap:6px}
+.vpanel .field input{width:150px}
+.th,.ph[data-view],.zi img,.zhead img{cursor:zoom-in}
+button.th{position:relative;z-index:2;padding:0}
 .seg{display:flex;background:var(--surface);border-radius:12px;padding:3px}
 .seg button{flex:1;padding:8px;border-radius:9px;color:var(--muted);font-size:.85rem;font-weight:500}
 .seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -151,6 +164,8 @@ const S = {
   view: 'main',            // main | check | checkZhk | history
   place: savedPlace,       // work — счётчик на работе, zhk — станция Voltau в ЖК
   zhk: [],                 // скриншоты Voltau: { id, dataUrl, b64, status, error, date, kwh, sum, tariff, minutes, station, ms }
+  viewer: null,            // открытое на весь экран фото: { kind: 'slot' | 'zhk', key }
+  vzoom: false,
   summary: null,
   slots: { before: blankSlot(), after: blankSlot() },
   date: null,
@@ -222,7 +237,7 @@ async function compress(file, maxSide) {
     const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error('Не удалось открыть фото')); i.src = url; });
     // 1280 px по длинной стороне: Gemini всё равно уменьшает фото примерно до этого размера,
     // а файл меньше — загрузка быстрее. Цифрам дисплея этого хватает с запасом.
-    // Скриншоты Voltau высокие и узкие, текст мелкий — им даём 2000 px.
+    // Скриншоты Voltau высокие и узкие — им даём 1600 px, текст остаётся чётким.
     const max = maxSide || 1280, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
@@ -300,7 +315,8 @@ function recognizeRace(b64, kind) {
         lastErr = lastErr || e; startLite(); finish(); // показываем первую ошибку — обычно основной модели
       });
     };
-    timer = setTimeout(startLite, LITE_AFTER_MS);
+    // Скриншот читается быстро, поэтому для него страховка подключается раньше.
+    timer = setTimeout(startLite, kind === 'zhk' ? 8000 : LITE_AFTER_MS);
     run('main');
   });
 }
@@ -344,7 +360,7 @@ function onPickZhk(input) {
 
 async function processZhk(item, file) {
   try {
-    item.dataUrl = await compress(file, 2000);
+    item.dataUrl = await compress(file, 1600);
     item.b64 = item.dataUrl.split(',')[1];
     render();
     const t0 = Date.now();
@@ -548,10 +564,11 @@ function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; return m10 ===
 function slotBtn(which, title) {
   const s = S.slots[which];
   const cls = s.status === 'done' ? 'done' : (s.status === 'warn' || s.status === 'manual' ? 'warn' : '');
-  const thumb = s.dataUrl ? `<div class="th"><img src="${s.dataUrl}" alt=""></div>` : `<div class="ic">${ICON_CAM}</div>`;
+  // миниатюра — отдельная кнопка поверх выбора файла: нажатие открывает фото для сверки, а не галерею
+  const thumb = s.dataUrl ? `<button class="th" data-view="slot:${which}" aria-label="Открыть фото"><img src="${s.dataUrl}" alt=""></button>` : `<div class="ic">${ICON_CAM}</div>`;
   let sub = 'Выбрать из галереи', right = '';
   if (s.status === 'loading') { sub = s.dataUrl ? 'Распознаю цифры…' : 'Открываю фото…'; right = '<div class="spin" aria-label="Загрузка"></div>'; }
-  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''); right = `<div class="v num">${fmtR(s.value)}</div>`; }
+  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''); right = `<div class="v num">${fmtR(parseNum(s.value))}</div>`; }
   else if (s.status === 'manual') { sub = s.error || 'Введите вручную'; }
   return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div></div>${right}
     <input type="file" accept="image/*" multiple data-pick="${which}" aria-label="${title}"></label>`;
@@ -568,7 +585,7 @@ function viewMainZhk() {
     else if (it.status !== 'loading') sub = it.error || 'Ошибка';
     const title = it.status === 'loading' ? 'Скриншот' : (it.kwh !== null ? kwh2(parseNum(it.kwh)) + ' кВт·ч' : 'Не распознано');
     return `<div class="zi ${it.status === 'done' ? 'done' : (it.status === 'loading' ? '' : 'warn')}">
-      ${it.dataUrl ? `<img src="${it.dataUrl}" alt="">` : ''}
+      ${it.dataUrl ? `<img src="${it.dataUrl}" alt="Открыть скриншот" data-view="zhk:${it.id}">` : ''}
       <div><div class="t num">${title}</div><div class="s">${esc(sub)}</div></div>
       ${it.status === 'loading' ? '<div class="spin" aria-label="Загрузка"></div>' : `<button class="x" data-zdel="${it.id}" aria-label="Удалить">✕</button>`}
     </div>`;
@@ -590,7 +607,7 @@ function viewCheckZhk() {
     kwh += parseNum(it.kwh) || 0; sum += parseNum(it.sum) || 0;
     const p = zhkProblems(it);
     return `<div class="zcard">
-      <div class="zhead">${it.dataUrl ? `<img src="${it.dataUrl}" alt="">` : ''}
+      <div class="zhead">${it.dataUrl ? `<img src="${it.dataUrl}" alt="Открыть скриншот" data-view="zhk:${it.id}">` : ''}
         <div><div class="t">${esc(it.station || 'Зарядка в ЖК')}</div><div class="s">${it.ms ? 'распознано за ' + (it.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''}</div></div>
         <button class="x" data-zdel="${it.id}" aria-label="Удалить" style="margin-left:auto;color:var(--muted);padding:4px 8px">✕</button></div>
       <div class="field"><label for="zk-${i}-date">Дата</label><input id="zk-${i}-date" data-zi="${i}" data-zf="date" type="datetime-local" value="${it.date || ''}"></div>
@@ -628,7 +645,7 @@ function viewMain() {
 function photo(which, label) {
   const s = S.slots[which];
   if (!s.dataUrl) return `<div class="ph"><div class="lbl">${label}</div></div>`;
-  return `<div class="ph"><img src="${s.dataUrl}" alt="${label}" data-box="${which}"><div class="lbl">${label}</div></div>`;
+  return `<div class="ph" data-view="slot:${which}"><img src="${s.dataUrl}" alt="${label}" data-box="${which}"><div class="lbl">${label} · 🔍</div></div>`;
 }
 
 function viewCheck() {
@@ -698,6 +715,57 @@ function sheetHtml() {
     </div>`;
 }
 
+/* ---------- просмотр фото: сверка и ручная правка ---------- */
+function viewerTarget() {
+  const v = S.viewer; if (!v) return null;
+  if (v.kind === 'slot') { const s = S.slots[v.key]; return s && s.dataUrl ? s : null; }
+  return S.zhk.find((x) => String(x.id) === v.key) || null;
+}
+
+function viewerHtml() {
+  const t = viewerTarget(); if (!t) return '';
+  const isSlot = S.viewer.kind === 'slot';
+  const box = isSlot ? t.box : null;
+  const title = isSlot ? (S.viewer.key === 'before' ? 'Фото до зарядки' : 'Фото после зарядки') : (t.station || 'Скриншот Voltau');
+  const val = (n, f) => (n !== null && n !== undefined && n !== '' && parseNum(n) !== null ? f(parseNum(n)).replace(/ /g, ' ') : '');
+  const fields = isSlot
+    ? `<div class="field"><label for="v-val">Показание, кВт·ч</label><input id="v-val" inputmode="decimal" value="${val(t.value, fmtR)}" placeholder="0,00"></div>`
+    : `<div class="field"><label for="v-kwh">Заряжено, кВт·ч</label><input id="v-kwh" inputmode="decimal" value="${val(t.kwh, fmtR)}" placeholder="0,0"></div>
+       <div class="field"><label for="v-sum">Оплачено, ₸</label><input id="v-sum" inputmode="decimal" value="${val(t.sum, money)}" placeholder="0"></div>`;
+  const boxHtml = box ? `<div class="vbox" style="left:${box[1] / 10}%;top:${box[0] / 10}%;width:${(box[3] - box[1]) / 10}%;height:${(box[2] - box[0]) / 10}%"></div>` : '';
+  return `<div class="viewer" role="dialog" aria-label="${esc(title)}">
+    <div class="vtop"><span>${esc(title)}</span><button data-act="vzoom">${S.vzoom ? '− Уменьшить' : '+ Увеличить'}</button></div>
+    <div class="vimg" id="vimg"><div class="vwrap ${S.vzoom ? 'zoom' : ''}" id="vwrap" data-act="vzoom"><img src="${t.dataUrl}" alt="">${boxHtml}</div></div>
+    <div class="vpanel">${fields}
+      <div class="hint">Сверьте цифры с фото. Нажмите на фото, чтобы увеличить или уменьшить</div>
+      <button class="btn${isSlot ? '' : ' zhk'}" data-act="vclose">Готово</button></div>
+  </div>`;
+}
+
+function openViewer(kind, key) {
+  S.viewer = { kind, key };
+  const t = viewerTarget();
+  // фото счётчика сразу открываем увеличенным на найденных цифрах
+  S.vzoom = !!(t && kind === 'slot' && t.box);
+  render();
+}
+
+function closeViewer() {
+  const t = viewerTarget(), isSlot = S.viewer && S.viewer.kind === 'slot';
+  if (t && isSlot && parseNum(t.value) !== null && t.status !== 'loading') { t.status = 'done'; t.error = null; }
+  if (t && !isSlot && parseNum(t.kwh) !== null && t.status !== 'loading') { t.status = 'done'; t.error = null; }
+  S.viewer = null; S.vzoom = false; render();
+}
+
+// при увеличении прокручиваем так, чтобы рамка с цифрами была в центре экрана
+function centerViewer() {
+  const c = $('#vimg'), w = $('#vwrap'), t = viewerTarget();
+  if (!c || !w || !S.vzoom) return;
+  const b = S.viewer.kind === 'slot' && t && t.box ? t.box : [400, 400, 600, 600];
+  c.scrollLeft = ((b[1] + b[3]) / 2000) * w.clientWidth - c.clientWidth / 2;
+  c.scrollTop = ((b[0] + b[2]) / 2000) * w.clientHeight - c.clientHeight / 2;
+}
+
 function render() {
   const app = $('#app');
   if (!API || !tg || !tg.initData) {
@@ -706,10 +774,13 @@ function render() {
   }
   const keepFocus = document.activeElement && document.activeElement.id;
   let html = S.view === 'check' ? viewCheck() : S.view === 'checkZhk' ? viewCheckZhk() : S.view === 'history' ? viewHistory() : viewMain();
-  app.innerHTML = html + sheetHtml();
-  if (S.view === 'check') { drawBoxes(); tg.BackButton.show(); }
-  else if (S.view === 'checkZhk') tg.BackButton.show();
-  else tg.BackButton.hide();
+  app.innerHTML = html + sheetHtml() + viewerHtml();
+  if (S.view === 'check') drawBoxes();
+  if (S.view === 'check' || S.view === 'checkZhk' || S.viewer) tg.BackButton.show(); else tg.BackButton.hide();
+  if (S.viewer) {
+    const img = document.querySelector('#vwrap img');
+    if (img) img.complete ? centerViewer() : img.addEventListener('load', centerViewer, { once: true });
+  }
   if (S.sheet && keepFocus !== 'tariff') { const t = $('#tariff'); if (t) setTimeout(() => t.focus(), 50); }
 }
 
@@ -732,6 +803,8 @@ function drawBoxes() {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
+  const vw = e.target.closest('[data-view]');
+  if (vw && !S.viewer) { e.preventDefault(); const [k, key] = vw.dataset.view.split(':'); openViewer(k, key); return; }
   const go = e.target.closest('[data-go]');
   if (go) { S.view = go.dataset.go; render(); return; }
   const pl = e.target.closest('[data-place]');
@@ -746,6 +819,8 @@ document.addEventListener('click', (e) => {
   if (!a || a.disabled) return;
   const act = a.dataset.act;
   if (act === 'check') goCheck();
+  else if (act === 'vzoom') { S.vzoom = !S.vzoom; render(); }
+  else if (act === 'vclose') closeViewer();
   else if (act === 'checkZhk') { S.view = 'checkZhk'; render(); window.scrollTo(0, 0); }
   else if (act === 'saveZhk') saveZhkAll();
   else if (act === 'tariff') { S.sheet = true; render(); }
@@ -761,6 +836,14 @@ document.addEventListener('change', (e) => {
   if (e.target.closest('[data-pickzhk]')) onPickZhk(e.target);
 });
 document.addEventListener('input', (e) => {
+  // поля в просмотре фото: правка сразу попадает в данные, экран не перерисовываем, чтобы не сбить ввод
+  if (e.target.id === 'v-val' || e.target.id === 'v-kwh' || e.target.id === 'v-sum') {
+    const t = viewerTarget(); if (!t) return;
+    if (e.target.id === 'v-val') t.value = e.target.value;
+    else if (e.target.id === 'v-kwh') t.kwh = e.target.value;
+    else t.sum = e.target.value;
+    return;
+  }
   const zi = e.target.dataset && e.target.dataset.zi;
   if (zi !== undefined) {
     // поле на экране проверки ЖК: обновляем данные и итог без полной перерисовки
@@ -788,7 +871,11 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 
 if (tg) {
   tg.ready(); tg.expand();
-  tg.BackButton.onClick(() => { if (S.sheet) S.sheet = false; else S.view = 'main'; render(); }); // из проверки ЖК скриншоты сохраняются в списке
+  tg.BackButton.onClick(() => {
+    if (S.viewer) return closeViewer();
+    if (S.sheet) S.sheet = false; else S.view = 'main'; // из проверки ЖК скриншоты сохраняются в списке
+    render();
+  });
 }
 render();
 if (API && tg && tg.initData) loadSummary();
