@@ -340,7 +340,28 @@ async function process(which, file) {
     slot.status = slot.dataUrl ? 'manual' : 'empty';
     slot.error = e.message;
   }
+  // Пока человек проверяет цифры, фото уже уходит на Диск — запись потом занимает секунду.
+  if (slot.b64 && S.slots[which] === slot) {
+    slot.upload = uploadPhoto(slot.b64, fileStamp(slot.time || file.lastModified || Date.now()) + (which === 'before' ? ' до.jpg' : ' после.jpg'));
+  }
   render();
+}
+
+/** Фото на Диск заранее. Даёт ссылку или null — тогда фото отправится вместе с записью, как раньше. */
+function uploadPhoto(b64, name) {
+  return api('upload', { image: b64, name }).then((r) => r.url || null, () => null);
+}
+function fileStamp(ms) {
+  const d = new Date(ms);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + '-' + pad(d.getMinutes());
+}
+/** Ссылка на заранее загруженное фото; не ждём дольше 20 с — тогда фото уйдёт вместе с записью. */
+function uploaded(p) {
+  return p ? Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), 20000))]) : Promise.resolve(null);
+}
+/** Сводка обновляется в фоне, уже после «Записано». */
+function refreshSummary() {
+  api('summary').then((s) => { S.summary = s; render(); }, () => {});
 }
 
 /* ---------- ЖК: скриншоты из приложения Voltau ---------- */
@@ -374,6 +395,10 @@ async function processZhk(item, file) {
     item.status = item.dataUrl ? 'manual' : 'error';
     item.error = e.message;
   }
+  if (item.b64 && S.zhk.includes(item)) {
+    const t = item.date ? new Date(item.date).getTime() : (file.lastModified || Date.now());
+    item.upload = uploadPhoto(item.b64, fileStamp(t || Date.now()) + ' ЖК скриншот.jpg');
+  }
   render();
 }
 
@@ -393,19 +418,19 @@ async function saveZhkAll() {
   S.busy = 'saveZhk'; render();
   let saved = 0, dups = 0, kwh = 0, sum = 0;
   try {
-    for (const it of items) {
-      const r = await api('saveZhk', {
-        date: new Date(it.date).getTime(), kwh: parseNum(it.kwh), sum: parseNum(it.sum),
-        tariff: parseNum(it.tariff), minutes: it.minutes, image: it.b64,
-      });
-      S.summary = r.summary;
-      if (r.duplicate) dups++; else { saved++; kwh += r.kwh; sum += r.sum; }
-      S.zhk = S.zhk.filter((x) => x !== it);   // записанные сразу убираем, чтобы при ошибке не записать повторно
-    }
+    // Скриншоты обычно уже на Диске (загружены после распознавания); все зарядки — одним запросом.
+    const urls = await Promise.all(items.map((it) => uploaded(it.upload)));
+    const r = await api('saveZhkBatch', { summary: false, items: items.map((it, i) => ({
+      date: new Date(it.date).getTime(), kwh: parseNum(it.kwh), sum: parseNum(it.sum),
+      tariff: parseNum(it.tariff), minutes: it.minutes, url: urls[i], image: urls[i] ? null : it.b64,
+    })) });
+    r.results.forEach((x) => { if (x.duplicate) dups++; else { saved++; kwh += x.kwh; sum += x.sum; } });
+    S.zhk = S.zhk.filter((x) => !items.includes(x));
     S.view = 'main';
     haptic('success');
     toast((saved ? 'Записано: ' + saved + ' · ' + kwh2(kwh) + ' кВт·ч · ' + money(sum) + ' ₸' : 'Новых зарядок нет') +
       (dups ? '. Уже были в таблице: ' + dups : ''), 4500);
+    refreshSummary();
   } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
 }
@@ -502,15 +527,18 @@ async function save() {
   if (p.err) { toast(p.err); return; }
   S.busy = 'save'; render();
   try {
+    const sb = S.slots.before, sa = S.slots.after;
+    // Фото обычно уже на Диске; если загрузка ещё идёт — дождёмся, если не удалась — отправим фото с записью.
+    const [ub, ua] = await Promise.all([uploaded(sb.upload), uploaded(sa.upload)]);
     const r = await api('save', {
-      before: v.before, after: v.after, date: new Date(S.date).getTime() || Date.now(),
-      imgBefore: S.slots.before.b64, imgAfter: S.slots.after.b64,
+      before: v.before, after: v.after, date: new Date(S.date).getTime() || Date.now(), summary: false,
+      urlBefore: ub, urlAfter: ua, imgBefore: ub ? null : sb.b64, imgAfter: ua ? null : sa.b64,
     });
-    S.summary = r.summary;
     S.slots = { before: blankSlot(), after: blankSlot() };
     S.view = 'main';
     haptic('success');
     toast('Записано: ' + kwh2(r.kwh) + ' кВт·ч, ' + money(r.sum) + ' ₸');
+    refreshSummary();
   } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
 }
