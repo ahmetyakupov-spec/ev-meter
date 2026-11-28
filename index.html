@@ -20,6 +20,8 @@
   --energy-soft:color-mix(in srgb,#e8a317 20%,transparent);
   --ok:#1f9d61; --err:#d64545; --wa:#128c4b;
   --zhk:#0e9384; --zhk-soft:color-mix(in srgb,#0e9384 16%,transparent);
+  --home:#c27c0e; --home-soft:color-mix(in srgb,#e8a317 18%,transparent);
+  --other:#7b4fe0; --other-soft:color-mix(in srgb,#7b4fe0 15%,transparent);
   --f-display:"Space Grotesk",Inter,system-ui,sans-serif;
   --f-body:Inter,system-ui,-apple-system,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
@@ -31,10 +33,56 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 
-.place{display:flex;gap:8px}
-.place button{flex:1;padding:10px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:.88rem;color:var(--muted)}
+.place{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.place button{padding:10px 2px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:.88rem;color:var(--muted)}
 .place button.work.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .place button.zhk.on{border-color:var(--zhk);color:var(--zhk);background:var(--zhk-soft)}
+.place button.home.on{border-color:var(--home);color:var(--home);background:var(--home-soft)}
+.place button.other.on{border-color:var(--other);color:var(--other);background:var(--other-soft)}
+.btn.home{background:var(--home)} .btn.other{background:var(--other)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
+.split .h{background:var(--home-soft)} .split .o{background:var(--other-soft)}
+.tag.home{background:var(--home-soft);color:var(--home)} .tag.other{background:var(--other-soft);color:var(--other)}
+.field label small,.field .m small{display:block;font-size:.72rem;color:var(--muted)}
+/* начатая зарядка */
+.live{background:var(--surface);border-radius:16px;padding:12px 14px;border:1.5px solid var(--accent);display:flex;flex-direction:column;gap:8px}
+.live.zhk{border-color:var(--zhk)} .live.home{border-color:var(--home)} .live.other{border-color:var(--other)}
+.live .top{display:flex;justify-content:space-between;align-items:center;font-size:.82rem;color:var(--muted)}
+.live .top b{color:var(--fg)}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:1px;animation:pl 1.8s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mini{background:var(--bg);border-radius:10px;padding:7px 10px;font-size:.72rem;color:var(--muted)}
+.mini b{display:block;font-family:var(--f-mono);color:var(--fg);font-size:.95rem}
+.linkbtn{color:var(--muted);font-size:.8rem;text-decoration:underline;align-self:flex-start;padding:2px 0}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.82rem;background:color-mix(in srgb,var(--err) 10%,transparent);border-radius:10px;padding:8px 10px}
+.confirm button{border-radius:8px;padding:5px 10px;font-weight:600;font-size:.8rem;background:var(--surface)}
+.confirm button.yes{background:var(--err);color:#fff}
+/* % батареи после зарядки */
+.socin{display:flex;align-items:baseline;gap:6px;border:1.5px solid var(--accent);border-radius:12px;padding:6px 12px;margin-top:6px}
+.socin input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font-family:var(--f-display);font-size:1.8rem;font-weight:700}
+.socin input:focus{outline:none}
+.socin span{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.socbar{display:flex;align-items:center;gap:8px;font-family:var(--f-mono);font-weight:700;font-size:.8rem;margin-top:8px}
+.socbar .bar{flex:1;height:12px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.socbar .bar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.socbar .lim{position:absolute;top:0;bottom:0;width:2px;background:var(--err)}
+/* расход за поездку */
+.trip{background:var(--surface);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.trip .s{font-size:.75rem;color:var(--muted)}
+.trip .b{font-family:var(--f-display);font-weight:700;font-size:1.45rem;line-height:1.15}
+.trip .b small{font-size:.8rem;color:var(--muted);font-weight:500}
+.cmp{display:inline-block;font-size:.68rem;font-weight:700;border-radius:99px;padding:2px 8px;vertical-align:3px;margin-left:6px;font-family:var(--f-body)}
+.c-same{background:var(--line);color:var(--fg)}
+.c-better{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.c-worse{background:color-mix(in srgb,var(--err) 15%,transparent);color:var(--err)}
+.progress{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.progress i{display:block;height:100%;background:var(--accent)}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.stat{background:var(--bg);border-radius:10px;padding:7px 10px;font-size:.72rem;color:var(--muted)}
+.stat b{display:block;font-family:var(--f-mono);color:var(--fg);font-size:.95rem}
+.list .tripline{display:block;font-size:.72rem;color:var(--muted);margin-top:2px}
 .split{display:flex;gap:8px;margin-top:10px}
 .split div{flex:1;border-radius:10px;padding:7px 9px;font-size:.74rem;color:var(--muted)}
 .split div b{display:block;color:var(--fg);font-size:.92rem;font-weight:600}
@@ -159,10 +207,15 @@ let API = qs.get('api');
 try { if (API) localStorage.setItem('api', API); else API = localStorage.getItem('api'); } catch (e) {}
 
 let savedPlace = 'work';
-try { savedPlace = localStorage.getItem('place') === 'zhk' ? 'zhk' : 'work'; } catch (e) {}
+try { const p = localStorage.getItem('place'); if (['work', 'zhk', 'home', 'other'].includes(p)) savedPlace = p; } catch (e) {}
 const S = {
   view: 'main',            // main | check | checkZhk | history
-  place: savedPlace,       // work — счётчик на работе, zhk — станция Voltau в ЖК
+  place: savedPlace,       // work — счётчик на работе, zhk — станция Voltau в ЖК, home — дом родителей, other — другое
+  active: null,            // начатая зарядка: { place, odo, before, startedAt } — хранится в Telegram (CloudStorage)
+  start: { odo: '', before: '' },          // поля «перед зарядкой»
+  afterSoc: '',                            // % батареи после зарядки
+  other: { station: '', kwh: '', sum: '' }, // «Другое»: где и сколько
+  confirmCancel: false,
   zhk: [],                 // скриншоты Voltau: { id, dataUrl, b64, status, error, date, kwh, sum, tariff, minutes, station, ms }
   viewer: null,            // открытое на весь экран фото: { kind: 'slot' | 'zhk', key }
   vzoom: false,
@@ -405,6 +458,9 @@ async function processZhk(item, file) {
 function zhkProblems(it) {
   const kwh = parseNum(it.kwh), sum = parseNum(it.sum);
   if (!it.date) return 'Укажите дату';
+  if (intNum(it.odo) === null || intNum(it.odo) <= 0) return 'Укажите одометр';
+  if (intNum(it.socBefore) === null) return 'Укажите % батареи до зарядки';
+  const ap = afterProblems(it.socBefore, it.socAfter); if (ap.err) return ap.err;
   if (kwh === null || kwh <= 0) return 'Укажите, сколько кВт·ч заряжено';
   if (sum === null || sum < 0) return 'Укажите сумму';
   if (kwh > 150) return null; // большая, но возможная зарядка
@@ -423,12 +479,15 @@ async function saveZhkAll() {
     const r = await api('saveZhkBatch', { summary: false, items: items.map((it, i) => ({
       date: new Date(it.date).getTime(), kwh: parseNum(it.kwh), sum: parseNum(it.sum),
       tariff: parseNum(it.tariff), minutes: it.minutes, url: urls[i], image: urls[i] ? null : it.b64,
+      odo: intNum(it.odo), socBefore: intNum(it.socBefore), socAfter: intNum(it.socAfter),
     })) });
-    r.results.forEach((x) => { if (x.duplicate) dups++; else { saved++; kwh += x.kwh; sum += x.sum; } });
+    let lastTrip = null;
+    r.results.forEach((x) => { if (x.duplicate) dups++; else { saved++; kwh += x.kwh; sum += x.sum; lastTrip = x.trip || lastTrip; } });
     S.zhk = S.zhk.filter((x) => !items.includes(x));
+    if (saved || dups) endActive();
     S.view = 'main';
     haptic('success');
-    toast((saved ? 'Записано: ' + saved + ' · ' + kwh2(kwh) + ' кВт·ч · ' + money(sum) + ' ₸' : 'Новых зарядок нет') +
+    toast((saved ? 'Записано: ' + (saved > 1 ? saved + ' · ' : '') + kwh2(kwh) + ' кВт·ч · ' + money(sum) + ' ₸' + tripToast(lastTrip) : 'Новых зарядок нет') +
       (dups ? '. Уже были в таблице: ' + dups : ''), 4500);
     refreshSummary();
   } catch (e) { haptic('error'); toast(e.message, 4500); }
@@ -490,11 +549,15 @@ function values() {
 }
 function problems(v) {
   if (v.before === null || v.after === null) return { err: 'Введите оба показания' };
+  const a = S.active;
+  if (!a) return { err: 'Сначала нажмите «Начать зарядку»' };
+  const sp = startProblems(a.odo, a.before); if (sp.err) return sp;
+  const ap = afterProblems(a.before, S.afterSoc); if (ap.err) return ap;
   if (!v.tariff) return { err: 'Тариф ещё не загрузился. Подождите пару секунд.' };
   if (v.after < v.before) return { err: 'Показание «после» меньше, чем «до». Проверьте цифры.' };
   if (v.kwh > 120) return { warn: 'За одну зарядку вышло больше 120 кВт·ч. Проверьте, не потерялась ли запятая.' };
   if (v.kwh === 0) return { warn: 'Расход 0 кВт·ч.' };
-  return {};
+  return ap.warn ? ap : sp.warn ? sp : {};
 }
 
 async function loadSummary() {
@@ -533,11 +596,13 @@ async function save() {
     const r = await api('save', {
       before: v.before, after: v.after, date: new Date(S.date).getTime() || Date.now(), summary: false,
       urlBefore: ub, urlAfter: ua, imgBefore: ub ? null : sb.b64, imgAfter: ua ? null : sa.b64,
+      odo: S.active.odo, socBefore: S.active.before, socAfter: intNum(S.afterSoc),
     });
     S.slots = { before: blankSlot(), after: blankSlot() };
+    endActive();
     S.view = 'main';
     haptic('success');
-    toast('Записано: ' + kwh2(r.kwh) + ' кВт·ч, ' + money(r.sum) + ' ₸');
+    toast('Записано: ' + kwh2(r.kwh) + ' кВт·ч, ' + money(r.sum) + ' ₸' + tripToast(r.trip), 4000);
     refreshSummary();
   } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
@@ -552,6 +617,158 @@ async function saveTariff() {
     if (S.summary) S.summary.tariff = t;
     S.sheet = false; haptic('success'); toast('Тариф: ' + money(t) + ' ₸ за кВт·ч');
   } catch (e) { toast(e.message, 4000); }
+  S.busy = false; render();
+}
+
+/* ---------- начатая зарядка: хранится в Telegram, видна с любого устройства ---------- */
+const store = {
+  get(k) {
+    let local = null; try { local = localStorage.getItem(k); } catch (e) {}
+    return new Promise((ok) => {
+      try {
+        if (tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')) {
+          tg.CloudStorage.getItem(k, (err, v) => ok(!err && v ? v : local)); return;
+        }
+      } catch (e) {}
+      ok(local);
+    });
+  },
+  set(k, v) {
+    try { localStorage.setItem(k, v); } catch (e) {}
+    try { if (tg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) tg.CloudStorage.setItem(k, v, () => {}); } catch (e) {}
+  },
+  del(k) {
+    try { localStorage.removeItem(k); } catch (e) {}
+    try { if (tg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) tg.CloudStorage.removeItem(k, () => {}); } catch (e) {}
+  },
+};
+async function loadActive() {
+  try {
+    const v = await store.get('active');
+    const a = v ? JSON.parse(v) : null;
+    if (a && PLACES[a.place] && a.odo > 0) { S.active = a; S.place = a.place; }
+  } catch (e) {}
+  render();
+}
+function saveActive() { if (S.active) store.set('active', JSON.stringify(S.active)); }
+function endActive() {
+  S.active = null; S.afterSoc = ''; S.start = { odo: '', before: '' };
+  S.other = { station: '', kwh: '', sum: '' }; S.confirmCancel = false;
+  store.del('active');
+}
+
+/* ---------- расход: % батареи на 100 км ---------- */
+const PLACES = {
+  work: { name: 'Работа', icon: '🏢' }, zhk: { name: 'ЖК', icon: '🏠' },
+  home: { name: 'Дом', icon: '🏡' }, other: { name: 'Другое', icon: '📍' },
+};
+const SOC_LIMIT = 87;   // свой лимит заряда (бережём батарею)
+const KWH_PER_PCT = 0.66; // ZEEKR X AWD: 66 кВт·ч полезной ёмкости
+const intNum = (v) => { const n = parseNum(v); return n === null ? null : n; };
+function lastCharge() { return S.summary && S.summary.last; }
+function stats() { return S.summary && S.summary.stats; }
+/** Поездка с прошлой зарядки до этой: км, потраченные %, % на 100 км. */
+function tripCalc(odo, before) {
+  const l = lastCharge(); odo = intNum(odo); before = intNum(before);
+  if (!l || odo === null || before === null) return null;
+  const km = odo - l.odo, spent = l.after - before;
+  if (km <= 0 || spent <= 0) return null;
+  const p100 = spent / km * 100;
+  return { km, spent, p100, kwh100: p100 * KWH_PER_PCT };
+}
+function startProblems(odo, before) {
+  const o = intNum(odo), b = intNum(before), l = lastCharge();
+  if (o === null || o <= 0) return { err: 'Впишите показания одометра' };
+  if (b === null || b < 0 || b > 100) return { err: 'Впишите процент батареи перед зарядкой (0–100)' };
+  if (l && o < l.odo) return { warn: 'Одометр меньше, чем в прошлый раз (' + fmt(l.odo, 0) + ' км). Проверьте цифры.' };
+  if (l && o === l.odo) return { warn: 'Одометр такой же, как в прошлый раз: расход посчитать не получится.' };
+  if (l && b > l.after) return { warn: 'Процент выше, чем был после прошлой зарядки (' + fmt(l.after, 0) + ' %). Если заряжались где-то ещё, внесите и ту зарядку.' };
+  return {};
+}
+function afterProblems(before, after) {
+  const b = intNum(before), a = intNum(after);
+  if (a === null) return { err: 'Впишите процент батареи после зарядки' };
+  if (a < 0 || a > 100) return { err: 'Процент батареи — от 0 до 100' };
+  if (b !== null && a <= b) return { err: 'После зарядки процент должен быть больше, чем до (' + fmt(b, 0) + ' %)' };
+  if (a > SOC_LIMIT) return { warn: 'Выше вашего лимита ' + SOC_LIMIT + ' %. Не опечатка? Если зарядились больше — так и запишется.' };
+  return {};
+}
+function msgHtml(p) { return p.err ? `<div class="msg err">${p.err}</div>` : p.warn ? `<div class="msg warn">${p.warn}</div>` : ''; }
+const p1 = (n) => fmt(n, 1);
+function rangeKm(p100) { return p100 > 0 ? Math.round(SOC_LIMIT / p100 * 100 / 5) * 5 : null; }
+/** Сравнение поездки с вашим «обычным» расходом (медиана поездок; появляется после 5). */
+function cmpHtml(p100, spent) {
+  const st = stats(); if (!st) return '';
+  if (spent < (st.shortTrip || 10)) return '<span class="cmp c-same">короткая, без оценки</span>';
+  if (!st.usual) return '';
+  const d = p100 / st.usual - 1;
+  if (Math.abs(d) <= 0.10) return '<span class="cmp c-same">как обычно</span>';
+  return d < 0 ? `<span class="cmp c-better">лучше обычного на ${Math.round(-d * 100)} %</span>`
+               : `<span class="cmp c-worse">хуже обычного на ${Math.round(d * 100)} %</span>`;
+}
+function progressHtml() {
+  const st = stats(); if (!st || st.usual) return '';
+  const n = st.eligible || 0, need = st.need || 5;
+  return `<div class="s" style="color:var(--accent);margin-top:4px">Сравнение с вашим обычным расходом появится после ${need} поездок · сейчас ${n}</div>
+    <div class="progress"><i style="width:${Math.min(100, n / need * 100)}%"></i></div>`;
+}
+function tripHtml(t, title) {
+  if (!t) {
+    const l = lastCharge();
+    if (l) return '';
+    return `<div class="trip"><div class="s">Это первая зарядка с одометром: она станет точкой отсчёта. Расход появится со следующей.</div></div>`;
+  }
+  return `<div class="trip">
+    <div class="s">${title} · ${fmt(t.km, 0)} км · −${fmt(t.spent, 0)} %</div>
+    <div class="b num">${p1(t.p100)} % <small>на 100 км</small>${cmpHtml(t.p100, t.spent)}</div>
+    <div class="s num">${p1(t.kwh100)} кВт·ч/100 км · на ${SOC_LIMIT} % хватит ≈ ${rangeKm(t.p100)} км</div>
+    ${progressHtml()}</div>`;
+}
+function socBar(b, a) {
+  b = intNum(b); a = intNum(a);
+  const bb = b !== null ? Math.max(0, Math.min(100, b)) : 0, aa = a !== null && a > bb ? Math.min(100, a) : bb;
+  return `<div class="socbar num"><span>${b !== null ? fmt(b, 0) : '—'}</span><div class="bar">
+    <i style="left:0;width:${bb}%;background:var(--muted)"></i><i style="left:${bb}%;width:${aa - bb}%;background:var(--ok)"></i>
+    <span class="lim" style="left:${SOC_LIMIT}%"></span></div><span>${a !== null ? fmt(a, 0) : '—'}</span></div>`;
+}
+function homeKwh() {
+  const a = S.active, st = stats();
+  const b = a ? intNum(a.before) : null, af = intNum(S.afterSoc);
+  if (b === null || af === null || af <= b) return null;
+  const bat = (af - b) * KWH_PER_PCT, loss = st && st.loss ? st.loss.all : 1.1;
+  return { bat, grid: bat * loss, loss };
+}
+
+function startCharge() {
+  const p = startProblems(S.start.odo, S.start.before);
+  if (p.err) { toast(p.err); return; }
+  S.active = { place: S.place, odo: Math.round(intNum(S.start.odo)), before: intNum(S.start.before), startedAt: Date.now() };
+  S.afterSoc = ''; S.confirmCancel = false;
+  saveActive(); haptic('success'); render(); window.scrollTo(0, 0);
+}
+
+function tripToast(t) { return t ? ' · ' + p1(t.p100) + ' %/100 км' : ''; }
+
+async function saveOtherPlace() {
+  const a = S.active; if (!a) return;
+  const ap = afterProblems(a.before, S.afterSoc);
+  if (ap.err) { toast(ap.err); return; }
+  const home = a.place === 'home';
+  if (!home) {
+    const k = parseNum(S.other.kwh), m = parseNum(S.other.sum);
+    if (k === null || k <= 0) { toast('Укажите, сколько кВт·ч заряжено'); return; }
+    if (m === null || m < 0) { toast('Укажите сумму'); return; }
+  }
+  S.busy = 'saveOther'; render();
+  try {
+    const r = await api('saveOther', {
+      place: a.place, date: Date.now(), odo: a.odo, socBefore: a.before, socAfter: intNum(S.afterSoc), summary: false,
+      kwh: parseNum(S.other.kwh), sum: parseNum(S.other.sum), station: S.other.station,
+    });
+    endActive(); S.view = 'main'; haptic('success');
+    toast('Записано: ' + (home ? '≈ ' : '') + kwh2(r.kwh) + ' кВт·ч' + (home ? '' : ', ' + money(r.sum) + ' ₸') + tripToast(r.trip), 4000);
+    refreshSummary();
+  } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
 }
 
@@ -576,16 +793,39 @@ function monthCard() {
     <div class="big num">${fmt(c.kwh, 1)} <small>кВт·ч</small></div>
     <div class="row"><span><b class="num">${money(c.sum)} ₸</b></span><span><b>${c.count}</b> ${plural(c.count, 'зарядка', 'зарядки', 'зарядок')}</span>
       <button class="tariff num" data-act="tariff" aria-label="Изменить тариф на работе">${money(s.tariff)} ₸/кВт·ч ${ICON_PEN}</button></div>
-    <div class="split num">
-      <div class="w">Работа<b>${fmt(w.kwh, 1)} кВт·ч</b>${money(w.sum)} ₸</div>
-      <div class="z">ЖК<b>${fmt(z.kwh, 1)} кВт·ч</b>${money(z.sum)} ₸</div>
-    </div></div>`;
+    ${placeSplit(c)}
+    ${c.km > 0 && c.p100 ? `<div class="split num"><div class="e" style="background:var(--energy-soft)">Расход за месяц · ${fmt(c.km, 0)} км<b>${p1(c.p100)} % на 100 км</b>${p1(c.p100 * KWH_PER_PCT)} кВт·ч/100 км</div></div>` : ''}
+    </div>`;
+}
+/** Плашки по местам: работа и ЖК всегда, дом и другое — если там заряжались. */
+function placeSplit(c) {
+  const cell = (k, cls, name) => { const p = c[k] || { kwh: 0, sum: 0, count: 0 };
+    return `<div class="${cls}">${name}<b>${fmt(p.kwh, 1)} кВт·ч</b>${k === 'home' ? (p.count ? '0 ₸' : '') : money(p.sum) + ' ₸'}</div>`; };
+  return `<div class="split num">${cell('work', 'w', 'Работа')}${cell('zhk', 'z', 'ЖК')}${c.home && c.home.count ? cell('home', 'h', 'Дом') : ''}${c.other && c.other.count ? cell('other', 'o', 'Другое') : ''}</div>`;
 }
 function placeSwitch() {
-  return `<div class="place" role="tablist" aria-label="Где заряжались">
-    <button class="work ${S.place === 'work' ? 'on' : ''}" data-place="work">🏢 Работа</button>
-    <button class="zhk ${S.place === 'zhk' ? 'on' : ''}" data-place="zhk">🏠 ЖК</button></div>`;
+  return `<div class="place" role="tablist" aria-label="Где заряжаетесь">${Object.keys(PLACES).map((k) =>
+    `<button class="${k} ${S.place === k ? 'on' : ''}" data-place="${k}">${PLACES[k].icon} ${PLACES[k].name}</button>`).join('')}</div>`;
 }
+function hhmm(ms) { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function liveCard() {
+  const a = S.active, p = PLACES[a.place];
+  const today = new Date().toDateString() === new Date(a.startedAt).toDateString();
+  return `<div class="live ${a.place}">
+    <div class="top"><span><span class="pulse"></span><b>Идёт зарядка</b> · ${p.icon} ${p.name}</span><span>с ${today ? '' : dd(a.startedAt) + ' '}${hhmm(a.startedAt)}</span></div>
+    <div class="grid2 num"><div class="mini">Одометр<b>${fmt(a.odo, 0)} км</b></div><div class="mini">Батарея в начале<b>${fmt(a.before, 0)} %</b></div></div>
+    ${S.confirmCancel ? `<div class="confirm">Отменить начатую зарядку? <button class="yes" data-act="cancelYes">Да, отменить</button><button data-act="cancelNo">Нет</button></div>`
+      : `<button class="linkbtn" data-act="cancel">Отменить зарядку</button>`}
+  </div>`;
+}
+function socAfterCard() {
+  const a = S.active, ap = afterProblems(a.before, S.afterSoc);
+  return `<div class="card"><label for="a-soc" class="k" style="font-size:.78rem;color:var(--muted)">Батарея после зарядки</label>
+    <div class="socin"><input id="a-soc" inputmode="numeric" value="${esc(S.afterSoc)}" placeholder="${SOC_LIMIT}" aria-label="Процент батареи после зарядки"><span>%</span><span style="margin-left:auto">лимит ${SOC_LIMIT} %</span></div>
+    <div id="a-bar">${socBar(a.before, S.afterSoc)}</div>
+    <div id="a-msg" style="margin-top:6px">${S.afterSoc !== '' ? msgHtml(ap) : ''}</div></div>`;
+}
+function activeTrip() { const a = S.active; return tripCalc(a.odo, a.before); }
 function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c); }
 
 function slotBtn(which, title) {
@@ -617,12 +857,13 @@ function viewMainZhk() {
       ${it.status === 'loading' ? '<div class="spin" aria-label="Загрузка"></div>' : `<button class="x" data-zdel="${it.id}" aria-label="Удалить">✕</button>`}
     </div>`;
   }).join('');
-  return `${tabs()}${monthCard()}${placeSwitch()}
+  return `${tabs()}${liveCard()}
     ${S.zhk.length ? `<div class="zlist">${list}</div>` : ''}
     <label class="up zhk-up"><div class="ic">${ICON_PHONE}</div>
       <div><div class="t">${S.zhk.length ? 'Добавить ещё скриншот' : 'Скриншот из Voltau'}</div><div class="s">Можно выбрать несколько сразу</div></div>
       <input type="file" accept="image/*" multiple data-pickzhk="1" aria-label="Скриншот из Voltau"></label>
     <div class="hint">В Voltau: История платежей → нажать на зарядку → сделать скриншот</div>
+    ${socAfterCard()}
     <div class="spacer"></div>
     <button class="btn zhk" data-act="checkZhk" ${ready ? '' : 'disabled'}>Проверить${S.zhk.length > 1 ? ' (' + S.zhk.length + ')' : ''}</button>`;
 }
@@ -640,13 +881,18 @@ function viewCheckZhk() {
       <div class="field"><label for="zk-${i}-date">Дата</label><input id="zk-${i}-date" data-zi="${i}" data-zf="date" type="datetime-local" value="${it.date || ''}"></div>
       <div class="field"><label for="zk-${i}-kwh">Заряжено, кВт·ч</label><input id="zk-${i}-kwh" data-zi="${i}" data-zf="kwh" inputmode="decimal" value="${it.kwh !== null ? fmtR(parseNum(it.kwh)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
       <div class="field"><label for="zk-${i}-sum">Оплачено, ₸</label><input id="zk-${i}-sum" data-zi="${i}" data-zf="sum" inputmode="decimal" value="${it.sum !== null ? money(parseNum(it.sum)).replace(/ /g, ' ') : ''}" placeholder="0"></div>
+      <div class="field"><label for="zk-${i}-odo">Одометр, км</label><input id="zk-${i}-odo" data-zi="${i}" data-zf="odo" inputmode="numeric" value="${esc(it.odo ?? '')}" placeholder="0"></div>
+      <div class="field"><label for="zk-${i}-sb">Батарея до, %</label><input id="zk-${i}-sb" data-zi="${i}" data-zf="socBefore" inputmode="numeric" value="${esc(it.socBefore ?? '')}" placeholder="0"></div>
+      <div class="field"><label for="zk-${i}-sa">Батарея после, %</label><input id="zk-${i}-sa" data-zi="${i}" data-zf="socAfter" inputmode="numeric" value="${esc(it.socAfter ?? '')}" placeholder="${SOC_LIMIT}"></div>
       <div class="field"><span class="m">Тариф · время</span><span class="num" style="font-family:var(--f-mono);font-weight:700">${it.tariff ? money(it.tariff) + ' ₸' : '—'} · ${minutesText(it.minutes)}</span></div>
-      ${p ? `<div class="msg err" style="margin:6px 0">${p}</div>` : ''}
+      <div id="zp-${i}">${p ? `<div class="msg err" style="margin:6px 0">${p}</div>` : ''}</div>
     </div>`;
   }).join('');
   const anyErr = S.zhk.some(zhkProblems);
+  const t = S.zhk[0] ? tripCalc(S.zhk[0].odo, S.zhk[0].socBefore) : null;
   return `${cards}
     <div class="total zhk-total" id="ztotal">${zhkTotalHtml(kwh, sum)}</div>
+    <div id="ztrip">${tripHtml(t, 'Поездки до этой зарядки')}</div>
     <div class="paid">✓ Уже оплачено в Voltau, чек не нужен</div>
     <div class="hint">Нажмите на цифру, чтобы исправить</div>
     <div class="spacer"></div>
@@ -657,16 +903,54 @@ function zhkTotalHtml(kwh, sum) {
     <div style="text-align:right"><div class="s">Оплачено</div><div class="big num">${money(sum)} ₸</div></div>`;
 }
 
+function viewStart() {
+  const l = lastCharge(), p = startProblems(S.start.odo, S.start.before);
+  const filled = S.start.odo !== '' || S.start.before !== '';
+  return `${tabs()}${monthCard()}${placeSwitch()}
+    <div class="card" style="padding:2px 14px">
+      <div class="field"><label for="s-odo">Одометр, км${l ? `<small>прошлый раз: ${fmt(l.odo, 0)}</small>` : ''}</label><input id="s-odo" inputmode="numeric" value="${esc(S.start.odo)}" placeholder="0"></div>
+      <div class="field"><label for="s-before">Батарея перед зарядкой, %${l ? `<small>после прошлой было ${fmt(l.after, 0)} %</small>` : ''}</label><input id="s-before" inputmode="numeric" value="${esc(S.start.before)}" placeholder="0"></div>
+    </div>
+    <div id="s-msg">${filled ? msgHtml(p) : ''}</div>
+    <div id="s-trip">${p.err ? '' : tripHtml(tripCalc(S.start.odo, S.start.before), 'Поездки с прошлой зарядки')}</div>
+    <div class="hint">Если зарядка уже прошла — тоже нажмите: остальное впишете на следующем шаге</div>
+    <div class="spacer"></div>
+    <button class="btn ${S.place === 'work' ? '' : S.place}" data-act="start" ${p.err ? 'disabled' : ''}>Начать зарядку</button>`;
+}
 function viewMain() {
-  if (S.place === 'zhk') return viewMainZhk();
+  if (!S.active) return viewStart();
+  const pl = S.active.place;
+  if (pl === 'zhk') return viewMainZhk();
+  if (pl === 'home' || pl === 'other') return viewActiveOther();
   const ready = S.slots.before.dataUrl && S.slots.after.dataUrl &&
     S.slots.before.status !== 'loading' && S.slots.after.status !== 'loading';
-  return `${tabs()}${monthCard()}${placeSwitch()}
+  return `${tabs()}${liveCard()}
     ${slotBtn('before', 'Фото до зарядки')}
     ${slotBtn('after', 'Фото после зарядки')}
     <div class="hint">Можно выбрать сразу два фото, порядок определится по времени съёмки</div>
+    ${socAfterCard()}
     <div class="spacer"></div>
     <button class="btn" data-act="check" ${ready ? '' : 'disabled'}>Проверить</button>`;
+}
+function viewActiveOther() {
+  const a = S.active, home = a.place === 'home', ap = afterProblems(a.before, S.afterSoc);
+  const h = home ? homeKwh() : null;
+  const kOk = home || (parseNum(S.other.kwh) > 0 && parseNum(S.other.sum) !== null);
+  const est = home ? `<div class="card" style="padding:2px 14px" id="h-est">${homeEstHtml(h)}</div>` : `
+    <div class="card" style="padding:2px 14px">
+      <div class="field"><label for="o-station">Где заряжались</label><input id="o-station" value="${esc(S.other.station)}" placeholder="по желанию" style="font-family:var(--f-body);font-weight:500;width:160px"></div>
+      <div class="field"><label for="o-kwh">Заряжено, кВт·ч</label><input id="o-kwh" inputmode="decimal" value="${esc(S.other.kwh)}" placeholder="0,0"></div>
+      <div class="field"><label for="o-sum">Оплачено, ₸</label><input id="o-sum" inputmode="decimal" value="${esc(S.other.sum)}" placeholder="0"></div>
+    </div>`;
+  return `${tabs()}${liveCard()}${socAfterCard()}${est}
+    ${tripHtml(activeTrip(), 'Поездки до этой зарядки')}
+    <div class="spacer"></div>
+    <button class="btn ${a.place}" id="o-save" data-act="saveOther" ${S.busy || ap.err || !kOk ? 'disabled' : ''}>${S.busy === 'saveOther' ? 'Записываю…' : 'Записать в таблицу'}</button>`;
+}
+function homeEstHtml(h) {
+  return `<div class="field"><span class="m">Заряжено в батарею<small>${h ? fmt(intNum(S.afterSoc) - S.active.before, 0) + ' % × 0,66' : 'по % батареи'}</small></span><span class="num" style="font-family:var(--f-mono);font-weight:700">${h ? kwh2(h.bat) + ' кВт·ч' : '—'}</span></div>
+    <div class="field"><span class="m">Из розетки, примерно<small>${stats() && stats().loss && stats().loss.known ? 'с вашими средними потерями ' + Math.round((h ? h.loss : stats().loss.all) * 100 - 100) + ' %' : 'потери пока считаем 10 %'}</small></span><span class="num" style="font-family:var(--f-mono);font-weight:700">${h ? '≈ ' + kwh2(h.grid) + ' кВт·ч' : '—'}</span></div>
+    <div class="field"><span class="m">Стоимость</span><span class="num" style="font-family:var(--f-mono);font-weight:700">0 ₸</span></div>`;
 }
 
 function photo(which, label) {
@@ -685,13 +969,27 @@ function viewCheck() {
       <div class="field"><label for="f-before">До зарядки</label><input id="f-before" inputmode="decimal" value="${S.slots.before.value !== null ? fmtR(parseNum(S.slots.before.value)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
       <div class="field"><label for="f-after">После зарядки</label><input id="f-after" inputmode="decimal" value="${S.slots.after.value !== null ? fmtR(parseNum(S.slots.after.value)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
       <div class="field"><span class="m">Тариф, ₸/кВт·ч</span><button class="tb num" data-act="tariff">${S.summary ? money(S.summary.tariff) : '—'} ${ICON_PEN}</button></div>
+      <div class="field"><label for="c-odo">Одометр, км</label><input id="c-odo" inputmode="numeric" value="${S.active ? esc(S.active.odo) : ''}" placeholder="0"></div>
+      <div class="field"><label for="c-before">Батарея до, %</label><input id="c-before" inputmode="numeric" value="${S.active ? esc(S.active.before) : ''}" placeholder="0"></div>
+      <div class="field"><label for="c-after">Батарея после, %</label><input id="c-after" inputmode="numeric" value="${esc(S.afterSoc)}" placeholder="${SOC_LIMIT}"></div>
     </div>
     <div id="problem">${p.err ? `<div class="msg err">${p.err}</div>` : p.warn ? `<div class="msg warn">${p.warn}</div>` : ''}</div>
     <button class="wa" data-act="receipt" ${busy ? 'disabled' : ''}>${S.busy === 'receipt' ? '<div class="spin" style="margin:0"></div>' : ICON_WA} Отправить чек в WhatsApp</button>
     <div class="total" id="total">${totalHtml(v)}</div>
+    <div id="ctrip">${workTripHtml(v)}</div>
     <div class="hint">Нажмите на цифру, чтобы исправить</div>
     <div class="spacer"></div>
     <button class="btn" data-act="save" ${busy || p.err ? 'disabled' : ''}>${S.busy === 'save' ? 'Записываю…' : 'Записать в таблицу'}</button>`;
+}
+function workTripHtml(v) {
+  const a = S.active; if (!a) return '';
+  let html = tripHtml(tripCalc(a.odo, a.before), 'Поездки до этой зарядки');
+  const af = intNum(S.afterSoc);
+  if (v.kwh > 0 && af !== null && af > a.before) {
+    const loss = v.kwh / ((af - a.before) * KWH_PER_PCT) - 1;
+    if (loss > -0.05 && loss < 0.6) html += `<div class="hint num">Потери при зарядке: ${Math.round(Math.max(0, loss) * 100)} % (${kwh2(v.kwh)} кВт·ч на счётчике за ${fmt(af - a.before, 0)} % батареи)</div>`;
+  }
+  return html;
 }
 function totalHtml(v) {
   return `<div><div class="s">Потреблено</div><div class="big num">${v.kwh !== null ? kwh2(v.kwh) : '—'} кВт·ч</div></div>
@@ -702,10 +1000,15 @@ function totalHtml(v) {
 const DAY = 24 * 3600 * 1000;
 function startOfDay(ms) { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
 // сколько дней в месяце учитывать: прошлый месяц — целиком, текущий — по сегодняшний день включительно
+// первый месяц учёта — с дня первой зарядки (иначе октябрь делился бы на все 31 день)
+function monthStartDay(key) {
+  const [y, m] = key.split('-').map(Number), f = S.summary && S.summary.firstDate ? new Date(S.summary.firstDate) : null;
+  return f && f.getFullYear() === y && f.getMonth() + 1 === m ? f.getDate() : 1;
+}
 function monthDays(key) {
   const [y, m] = key.split('-').map(Number), now = new Date();
-  if (y === now.getFullYear() && m === now.getMonth() + 1) return now.getDate();
-  return new Date(y, m, 0).getDate();
+  const end = y === now.getFullYear() && m === now.getMonth() + 1 ? now.getDate() : new Date(y, m, 0).getDate();
+  return Math.max(1, end - monthStartDay(key) + 1);
 }
 // за всё время: от дня первой зарядки по сегодня включительно
 function totalDays(s) {
@@ -725,24 +1028,71 @@ function totalsCard(s) {
       ['work', 'zhk'].forEach((p) => { if (m[p]) { t[p].kwh += m[p].kwh || 0; t[p].sum += m[p].sum || 0; t[p].count += m[p].count || 0; } });
     });
   }
-  const w = t.work || { kwh: 0, sum: 0, count: 0 }, z = t.zhk || { kwh: 0, sum: 0, count: 0 };
   return `<div class="card month">
     <div class="k">Итог за всё время · ${t.count} ${plural(t.count, 'зарядка', 'зарядки', 'зарядок')}</div>
     <div class="big num">${kwh2(t.kwh)} <small>кВт·ч</small></div>
     <div class="row"><span><b class="num">${money(t.sum)} ₸</b></span>
       <span>в среднем <b class="num">${perDay(t.kwh, totalDays(s))} кВт·ч</b> в день · ${totalDays(s)} ${plural(totalDays(s), 'день', 'дня', 'дней')}</span></div>
-    <div class="split num">
-      <div class="w">Работа<b>${kwh2(w.kwh)} кВт·ч</b>${money(w.sum)} ₸</div>
-      <div class="z">ЖК<b>${kwh2(z.kwh)} кВт·ч</b>${money(z.sum)} ₸</div>
-    </div></div>`;
+    ${placeSplit(t)}</div>`;
 }
 
 // Итоги по месяцам: новые сверху.
 function monthsTable(s) {
   if (!s.months.length) return '';
-  const rows = s.months.slice().reverse().map((m) => `<div class="it"><span class="d">${monthLabel(m.key)}<br><small class="num">≈ ${perDay(m.kwh, monthDays(m.key))} кВт·ч в день</small></span>
-    <span class="r num"><b>${kwh2(m.kwh)} кВт·ч</b>${money(m.sum)} ₸</span></div>`).join('');
+  const rows = s.months.slice().reverse().map((m) => {
+    const sd = monthStartDay(m.key);
+    const cons = m.p100 ? `<span class="tripline">${p1(m.p100)} % на 100 км · ${fmt(m.km, 0)} км${m.costPer100 ? ' · ≈ ' + money(m.costPer100) + ' ₸/100 км' : ''}</span>` : '';
+    return `<div class="it"><span class="d">${monthLabel(m.key)}<br><small class="num">≈ ${perDay(m.kwh, monthDays(m.key))} кВт·ч в день${sd > 1 ? ' (с ' + pad(sd) + '.' + m.key.slice(5) + ')' : ''}</small>${cons}</span>
+    <span class="r num"><b>${kwh2(m.kwh)} кВт·ч</b>${money(m.sum)} ₸</span></div>`; }).join('');
   return `<div class="card list" style="padding:2px 14px"><div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">По месяцам</div>${rows}</div>`;
+}
+
+/** Ваша статистика расхода — только из записей. */
+function statsCard(s) {
+  const st = s.stats;
+  if (!st || !st.trips) return `<div class="card"><div class="k" style="font-size:.75rem;color:var(--muted)">Расход, % батареи на 100 км</div>
+    <div class="empty" style="padding:10px 4px 4px">Появится после второй зарядки с одометром и % батареи: первая задаёт точку отсчёта.</div></div>`;
+  const main = st.usual || st.avg;
+  const loss = st.loss || {};
+  const lossCell = (k, name) => loss[k] ? `<div class="stat">${name}<b>${Math.round(loss[k] * 100 - 100)} %</b></div>` : '';
+  const lossCells = lossCell('work', 'Работа') + lossCell('zhk', 'ЖК') + lossCell('other', 'Другое');
+  return `<div class="card month">
+    <div class="k">${st.usual ? 'Ваш обычный расход' : 'Средний расход'} · ${st.trips} ${plural(st.trips, 'поездка', 'поездки', 'поездок')} · ${fmt(st.km, 0)} км</div>
+    <div class="big num">${p1(main)} <small>% на 100 км</small></div>
+    <div class="row num"><span><b>${p1(main * KWH_PER_PCT)}</b> кВт·ч/100 км</span><span>на ${SOC_LIMIT} % хватит <b>≈ ${rangeKm(main)} км</b></span></div>
+    ${st.usual ? '' : `<div class="trip" style="padding:8px 0 0">${progressHtml()}</div>`}
+    <div class="statgrid num">
+      ${st.last30 && st.last30km ? `<div class="stat">За последние 30 дней<b>${p1(st.last30)} %</b></div>` : ''}
+      ${st.usual ? `<div class="stat">За всё время в среднем<b>${p1(st.avg)} %</b></div>` : ''}
+      ${st.best && st.eligible > 1 ? `<div class="stat">Лучшая поездка · ${dd(st.best.date)}<b style="color:var(--ok)">${p1(st.best.p100)} %</b></div>` : ''}
+      ${st.worst && st.eligible > 1 ? `<div class="stat">Худшая поездка · ${dd(st.worst.date)}<b style="color:var(--err)">${p1(st.worst.p100)} %</b></div>` : ''}
+      ${st.costPer100 ? `<div class="stat">Стоимость 100 км<b>≈ ${money(st.costPer100)} ₸</b></div>` : ''}
+    </div>
+    ${lossCells ? `<div class="k" style="margin-top:10px">Потери при зарядке · по факту</div><div class="statgrid num" style="grid-template-columns:repeat(3,1fr);margin-top:6px">${lossCells}</div>` : ''}
+  </div>`;
+}
+/** График % на 100 км по поездкам; пунктир — ваш обычный расход. Без придуманных зон. */
+function tripsChart(s) {
+  const tr = (s.trips || []).slice(-12), st = s.stats || {};
+  if (tr.length < 2) return '';
+  const W = 300, H = 130, padX = 22, top = 22, bottom = 108;
+  const vals = tr.map((t) => t.p100).concat(st.usual ? [st.usual] : []);
+  const lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.08;
+  const step = (W - padX * 2) / (tr.length - 1);
+  const x = (i) => padX + i * step, y = (v) => bottom - (v - lo) / (hi - lo || 1) * (bottom - top);
+  const usual = st.usual ? `<line x1="4" y1="${y(st.usual)}" x2="${W - 4}" y2="${y(st.usual)}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="${W - 4}" y="${y(st.usual) - 4}" text-anchor="end">обычно ${p1(st.usual)}</text>` : '';
+  const lastI = tr.length - 1;
+  const labels = tr.map((t, i) => (i === 0 || i === lastI || i === Math.floor(lastI / 2)) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${dd(t.date)}</text>` : '').join('');
+  return `<div class="card"><div class="k" style="font-size:.75rem;color:var(--muted);margin-bottom:4px">% на 100 км · по поездкам</div>
+    <div class="legend"><span><i style="background:#e8a317"></i>поездки</span>${st.usual ? '<span><i style="background:var(--fg)"></i>ваш обычный</span>' : ''}</div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Расход по поездкам">
+      <line x1="0" y1="${bottom}" x2="${W}" y2="${bottom}" stroke="var(--line)"/>${usual}
+      <polyline fill="none" stroke="#e8a317" stroke-width="2.2" stroke-linejoin="round" points="${tr.map((t, i) => x(i) + ',' + y(t.p100)).join(' ')}"/>
+      ${tr.map((t, i) => `<circle cx="${x(i)}" cy="${y(t.p100)}" r="${i === lastI ? 4.5 : 3}" fill="${i === lastI ? '#e8a317' : 'var(--surface)'}" stroke="#e8a317" stroke-width="2"/>`).join('')}
+      <text x="${x(lastI)}" y="${y(tr[lastI].p100) - 9}" text-anchor="middle" class="vl">${p1(tr[lastI].p100)}</text>
+      ${labels}
+    </svg></div>`;
 }
 
 function viewHistory() {
@@ -760,19 +1110,26 @@ function viewHistory() {
     const line = (get, color, width) => months.length > 1
       ? `<polyline fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" points="${months.map((m, i) => x(i) + ',' + y(get(m))).join(' ')}"/>` : '';
     const wk = (m) => (m.work ? m.work.kwh : 0), zk = (m) => (m.zhk ? m.zhk.kwh : 0);
-    chart = `<div class="legend"><span><i style="background:var(--fg)"></i>Всего</span><span><i style="background:var(--accent)"></i>Работа</span><span><i style="background:var(--zhk)"></i>ЖК</span></div>
+    const hk = (m) => (m.home ? m.home.kwh : 0), ok = (m) => (m.other ? m.other.kwh : 0);
+    const hasH = months.some((m) => hk(m) > 0), hasO = months.some((m) => ok(m) > 0);
+    chart = `<div class="legend"><span><i style="background:var(--fg)"></i>Всего</span><span><i style="background:var(--accent)"></i>Работа</span><span><i style="background:var(--zhk)"></i>ЖК</span>${hasH ? '<span><i style="background:var(--home)"></i>Дом</span>' : ''}${hasO ? '<span><i style="background:var(--other)"></i>Другое</span>' : ''}</div>
       <svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Расход по месяцам">
       <line x1="0" y1="${bottom}" x2="${W}" y2="${bottom}" stroke="var(--line)"/>
-      ${line(wk, 'var(--accent)', 2)}${line(zk, 'var(--zhk)', 2)}${line((m) => m.kwh, 'var(--fg)', 2.5)}
+      ${line(wk, 'var(--accent)', 2)}${line(zk, 'var(--zhk)', 2)}${hasH ? line(hk, 'var(--home)', 2) : ''}${hasO ? line(ok, 'var(--other)', 2) : ''}${line((m) => m.kwh, 'var(--fg)', 2.5)}
       ${months.map((m, i) => `<circle cx="${x(i)}" cy="${y(m.kwh)}" r="${i === months.length - 1 ? 4.5 : 3}" fill="${i === months.length - 1 ? 'var(--fg)' : 'var(--surface)'}" stroke="var(--fg)" stroke-width="2"/>
         <text x="${x(i)}" y="${y(m.kwh) - 9}" text-anchor="middle" class="vl">${Math.round(m.kwh)}</text>
         <text x="${x(i)}" y="${H - 6}" text-anchor="middle">${MON_SHORT[+m.key.slice(5) - 1]}</text>`).join('')}
     </svg>`;
   }
   const list = s.recent.length
-    ? s.recent.map((r) => `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place === 'zhk' ? 'zhk' : 'work'}">${r.place === 'zhk' ? 'ЖК' : 'Работа'}</span></span><span class="r num"><b>${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸</span></div>`).join('')
+    ? s.recent.map((r) => {
+      const pl = PLACES[r.place] || PLACES.work;
+      const sub = r.trip ? `<span class="tripline num">${fmt(r.trip.km, 0)} км · ${fmt(r.before, 0)} → ${fmt(r.after, 0)} %</span>`
+        : (r.odo !== null && r.odo !== undefined ? `<span class="tripline num">${fmt(r.before, 0)} → ${fmt(r.after, 0)} % · точка отсчёта</span>` : '');
+      const cons = r.trip ? `<span class="tripline num" style="color:var(--fg);font-weight:600">${p1(r.trip.p100)} %/100 км${cmpHtml(r.trip.p100, r.trip.spent)}</span>` : '';
+      return `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place}">${pl.name}</span>${sub}</span><span class="r num"><b>${r.est ? '≈ ' : ''}${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸${cons}</span></div>`; }).join('')
     : '<div class="empty">Записей пока нет</div>';
-  return `${tabs()}${totalsCard(s)}<div class="card">${chart}</div>
+  return `${tabs()}${statsCard(s)}${tripsChart(s)}${totalsCard(s)}<div class="card">${chart}</div>
     ${monthsTable(s)}
     <div class="card list" style="padding:2px 14px">${list}</div>
     <div class="spacer"></div>
@@ -883,7 +1240,7 @@ document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (go) { S.view = go.dataset.go; render(); return; }
   const pl = e.target.closest('[data-place]');
-  if (pl) { S.place = pl.dataset.place; try { localStorage.setItem('place', S.place); } catch (err) {} render(); return; }
+  if (pl) { if (S.active) return; S.place = pl.dataset.place; try { localStorage.setItem('place', S.place); } catch (err) {} render(); return; }
   const zd = e.target.closest('[data-zdel]');
   if (zd) {
     S.zhk = S.zhk.filter((it) => String(it.id) !== zd.dataset.zdel);
@@ -896,7 +1253,17 @@ document.addEventListener('click', (e) => {
   if (act === 'check') goCheck();
   else if (act === 'vzoom') { S.vzoom = !S.vzoom; render(); }
   else if (act === 'vclose') closeViewer();
-  else if (act === 'checkZhk') { S.view = 'checkZhk'; render(); window.scrollTo(0, 0); }
+  else if (act === 'checkZhk') {
+    // первая зарядка в списке — та, что начата: одометр и % берём из неё
+    const f = S.zhk[0], a = S.active, empty = (v) => v === null || v === undefined || v === '';
+    if (f && a) { if (empty(f.odo)) f.odo = a.odo; if (empty(f.socBefore)) f.socBefore = a.before; if (empty(f.socAfter)) f.socAfter = S.afterSoc; }
+    S.view = 'checkZhk'; render(); window.scrollTo(0, 0);
+  }
+  else if (act === 'start') startCharge();
+  else if (act === 'cancel') { S.confirmCancel = true; render(); }
+  else if (act === 'cancelNo') { S.confirmCancel = false; render(); }
+  else if (act === 'cancelYes') { endActive(); S.slots = { before: blankSlot(), after: blankSlot() }; S.zhk = []; S.view = 'main'; render(); toast('Зарядка отменена'); }
+  else if (act === 'saveOther') saveOtherPlace();
   else if (act === 'saveZhk') saveZhkAll();
   else if (act === 'tariff') { S.sheet = true; render(); }
   else if (act === 'close') { S.sheet = false; render(); }
@@ -926,22 +1293,60 @@ document.addEventListener('input', (e) => {
     it[e.target.dataset.zf] = e.target.value;
     let kwh = 0, sum = 0; S.zhk.forEach((x) => { kwh += parseNum(x.kwh) || 0; sum += parseNum(x.sum) || 0; });
     $('#ztotal').innerHTML = zhkTotalHtml(kwh, sum);
+    const zp = $('#zp-' + zi), pr = zhkProblems(it);
+    if (zp) zp.innerHTML = pr ? `<div class="msg err" style="margin:6px 0">${pr}</div>` : '';
+    if (Number(zi) === 0) $('#ztrip').innerHTML = tripHtml(tripCalc(it.odo, it.socBefore), 'Поездки до этой зарядки');
     const btn = document.querySelector('[data-act="saveZhk"]');
     if (btn) btn.disabled = !!S.busy || S.zhk.some(zhkProblems);
     return;
   }
   const id = e.target.id;
-  if (id === 'f-before') S.slots.before.value = e.target.value;
+  // перед зарядкой: одометр и %
+  if (id === 's-odo' || id === 's-before') {
+    S.start[id === 's-odo' ? 'odo' : 'before'] = e.target.value;
+    const p = startProblems(S.start.odo, S.start.before);
+    $('#s-msg').innerHTML = msgHtml(p);
+    $('#s-trip').innerHTML = p.err ? '' : tripHtml(tripCalc(S.start.odo, S.start.before), 'Поездки с прошлой зарядки');
+    const b = document.querySelector('[data-act="start"]'); if (b) b.disabled = !!p.err;
+    return;
+  }
+  // после зарядки: % батареи (на экране зарядки)
+  if (id === 'a-soc' && S.active) {
+    S.afterSoc = e.target.value;
+    $('#a-bar').innerHTML = socBar(S.active.before, S.afterSoc);
+    $('#a-msg').innerHTML = msgHtml(afterProblems(S.active.before, S.afterSoc));
+    updateOtherUi();
+    return;
+  }
+  if ((id === 'o-station' || id === 'o-kwh' || id === 'o-sum') && S.active) {
+    S.other[id.slice(2)] = e.target.value; updateOtherUi(); return;
+  }
+  if (id === 'c-odo' || id === 'c-before') {
+    if (!S.active) return;
+    const n = intNum(e.target.value);
+    if (n !== null) { S.active[id === 'c-odo' ? 'odo' : 'before'] = id === 'c-odo' ? Math.round(n) : n; saveActive(); }
+  }
+  else if (id === 'c-after') S.afterSoc = e.target.value;
+  else if (id === 'f-before') S.slots.before.value = e.target.value;
   else if (id === 'f-after') S.slots.after.value = e.target.value;
   else if (id === 'f-date') S.date = e.target.value;
   else return;
   // обновляем итог и предупреждения без полной перерисовки, чтобы не сбивать ввод
   const v = values(), p = problems(v);
   $('#total').innerHTML = totalHtml(v);
+  $('#ctrip').innerHTML = workTripHtml(v);
   $('#problem').innerHTML = p.err ? `<div class="msg err">${p.err}</div>` : p.warn ? `<div class="msg warn">${p.warn}</div>` : '';
   const saveBtn = document.querySelector('[data-act="save"]');
   if (saveBtn) saveBtn.disabled = !!p.err || !!S.busy;
 });
+/** Дом / другое: оценка кВт·ч и доступность кнопки «Записать» без перерисовки экрана. */
+function updateOtherUi() {
+  const a = S.active; if (!a || (a.place !== 'home' && a.place !== 'other')) return;
+  const ap = afterProblems(a.before, S.afterSoc);
+  const kOk = a.place === 'home' || (parseNum(S.other.kwh) > 0 && parseNum(S.other.sum) !== null);
+  const est = $('#h-est'); if (est) est.innerHTML = homeEstHtml(homeKwh());
+  const b = $('#o-save'); if (b) b.disabled = !!S.busy || !!ap.err || !kOk;
+}
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'tariff') saveTariff(); });
 
 if (tg) {
@@ -953,7 +1358,7 @@ if (tg) {
   });
 }
 render();
-if (API && tg && tg.initData) loadSummary();
+if (API && tg && tg.initData) { loadSummary(); loadActive(); }
 </script>
 </body>
 </html>
