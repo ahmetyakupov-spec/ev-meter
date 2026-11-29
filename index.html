@@ -86,6 +86,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .split{display:flex;gap:8px;margin-top:10px}
 .split div{flex:1;border-radius:10px;padding:7px 9px;font-size:.74rem;color:var(--muted)}
 .split div b{display:block;color:var(--fg);font-size:.92rem;font-weight:600}
+.split .cnt{display:block;margin-top:2px;font-size:.7rem;opacity:.85}
 .split .w{background:var(--accent-soft)} .split .z{background:var(--zhk-soft)}
 .up.zhk-up{border-color:var(--zhk)}
 .up.zhk-up .ic{background:var(--zhk-soft);color:var(--zhk)}
@@ -233,7 +234,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function fmt(n, dec) {
   if (n === null || n === undefined || !isFinite(n)) return '—';
   const [i, f] = Number(n).toFixed(dec).split('.');
-  return i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (f ? ',' + f : '');
+  return i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (f ? '.' + f : '');
 }
 function money(n) {
   // тенге: целые — без дробной части, иначе ровно два знака, как в таблице (1 359 ₸, 3 942,90 ₸)
@@ -800,7 +801,7 @@ function monthCard() {
 /** Плашки по местам: работа и ЖК всегда, дом и другое — если там заряжались. */
 function placeSplit(c) {
   const cell = (k, cls, name) => { const p = c[k] || { kwh: 0, sum: 0, count: 0 };
-    return `<div class="${cls}">${name}<b>${fmt(p.kwh, 1)} кВт·ч</b>${k === 'home' ? (p.count ? '0 ₸' : '') : money(p.sum) + ' ₸'}</div>`; };
+    return `<div class="${cls}">${name}<b>${fmt(p.kwh, 1)} кВт·ч</b>${k === 'home' ? (p.count ? '0 ₸' : '') : money(p.sum) + ' ₸'}<span class="cnt">${p.count || 0} ${plural(p.count || 0, 'зарядка', 'зарядки', 'зарядок')}</span></div>`; };
   return `<div class="split num">${cell('work', 'w', 'Работа')}${cell('zhk', 'z', 'ЖК')}${c.home && c.home.count ? cell('home', 'h', 'Дом') : ''}${c.other && c.other.count ? cell('other', 'o', 'Другое') : ''}</div>`;
 }
 function placeSwitch() {
@@ -835,7 +836,7 @@ function slotBtn(which, title) {
   const thumb = s.dataUrl ? `<button class="th" data-view="slot:${which}" aria-label="Открыть фото"><img src="${s.dataUrl}" alt=""></button>` : `<div class="ic">${ICON_CAM}</div>`;
   let sub = 'Выбрать из галереи', right = '';
   if (s.status === 'loading') { sub = s.dataUrl ? 'Распознаю цифры…' : 'Открываю фото…'; right = '<div class="spin" aria-label="Загрузка"></div>'; }
-  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''); right = `<div class="v num">${fmtR(parseNum(s.value))}</div>`; }
+  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1) + ' с' : ''); right = `<div class="v num">${fmtR(parseNum(s.value))}</div>`; }
   else if (s.status === 'manual') { sub = s.error || 'Введите вручную'; }
   return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div></div>${right}
     <input type="file" accept="image/*" multiple data-pick="${which}" aria-label="${title}"></label>`;
@@ -876,10 +877,10 @@ function viewCheckZhk() {
     const p = zhkProblems(it);
     return `<div class="zcard">
       <div class="zhead">${it.dataUrl ? `<img src="${it.dataUrl}" alt="Открыть скриншот" data-view="zhk:${it.id}">` : ''}
-        <div><div class="t">${esc(it.station || 'Зарядка в ЖК')}</div><div class="s">${it.ms ? 'распознано за ' + (it.ms / 1000).toFixed(1).replace('.', ',') + ' с' : ''}</div></div>
+        <div><div class="t">${esc(it.station || 'Зарядка в ЖК')}</div><div class="s">${it.ms ? 'распознано за ' + (it.ms / 1000).toFixed(1) + ' с' : ''}</div></div>
         <button class="x" data-zdel="${it.id}" aria-label="Удалить" style="margin-left:auto;color:var(--muted);padding:4px 8px">✕</button></div>
       <div class="field"><label for="zk-${i}-date">Дата</label><input id="zk-${i}-date" data-zi="${i}" data-zf="date" type="datetime-local" value="${it.date || ''}"></div>
-      <div class="field"><label for="zk-${i}-kwh">Заряжено, кВт·ч</label><input id="zk-${i}-kwh" data-zi="${i}" data-zf="kwh" inputmode="decimal" value="${it.kwh !== null ? fmtR(parseNum(it.kwh)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
+      <div class="field"><label for="zk-${i}-kwh">Заряжено, кВт·ч</label><input id="zk-${i}-kwh" data-zi="${i}" data-zf="kwh" inputmode="decimal" value="${it.kwh !== null ? fmtR(parseNum(it.kwh)).replace(/ /g, ' ') : ''}" placeholder="0.0"></div>
       <div class="field"><label for="zk-${i}-sum">Оплачено, ₸</label><input id="zk-${i}-sum" data-zi="${i}" data-zf="sum" inputmode="decimal" value="${it.sum !== null ? money(parseNum(it.sum)).replace(/ /g, ' ') : ''}" placeholder="0"></div>
       <div class="field"><label for="zk-${i}-odo">Одометр, км</label><input id="zk-${i}-odo" data-zi="${i}" data-zf="odo" inputmode="numeric" value="${esc(it.odo ?? '')}" placeholder="0"></div>
       <div class="field"><label for="zk-${i}-sb">Батарея до, %</label><input id="zk-${i}-sb" data-zi="${i}" data-zf="socBefore" inputmode="numeric" value="${esc(it.socBefore ?? '')}" placeholder="0"></div>
@@ -939,7 +940,7 @@ function viewActiveOther() {
   const est = home ? `<div class="card" style="padding:2px 14px" id="h-est">${homeEstHtml(h)}</div>` : `
     <div class="card" style="padding:2px 14px">
       <div class="field"><label for="o-station">Где заряжались</label><input id="o-station" value="${esc(S.other.station)}" placeholder="по желанию" style="font-family:var(--f-body);font-weight:500;width:160px"></div>
-      <div class="field"><label for="o-kwh">Заряжено, кВт·ч</label><input id="o-kwh" inputmode="decimal" value="${esc(S.other.kwh)}" placeholder="0,0"></div>
+      <div class="field"><label for="o-kwh">Заряжено, кВт·ч</label><input id="o-kwh" inputmode="decimal" value="${esc(S.other.kwh)}" placeholder="0.0"></div>
       <div class="field"><label for="o-sum">Оплачено, ₸</label><input id="o-sum" inputmode="decimal" value="${esc(S.other.sum)}" placeholder="0"></div>
     </div>`;
   return `${tabs()}${liveCard()}${socAfterCard()}${est}
@@ -948,7 +949,7 @@ function viewActiveOther() {
     <button class="btn ${a.place}" id="o-save" data-act="saveOther" ${S.busy || ap.err || !kOk ? 'disabled' : ''}>${S.busy === 'saveOther' ? 'Записываю…' : 'Записать в таблицу'}</button>`;
 }
 function homeEstHtml(h) {
-  return `<div class="field"><span class="m">Заряжено в батарею<small>${h ? fmt(intNum(S.afterSoc) - S.active.before, 0) + ' % × 0,66' : 'по % батареи'}</small></span><span class="num" style="font-family:var(--f-mono);font-weight:700">${h ? kwh2(h.bat) + ' кВт·ч' : '—'}</span></div>
+  return `<div class="field"><span class="m">Заряжено в батарею<small>${h ? fmt(intNum(S.afterSoc) - S.active.before, 0) + ' % × 0.66' : 'по % батареи'}</small></span><span class="num" style="font-family:var(--f-mono);font-weight:700">${h ? kwh2(h.bat) + ' кВт·ч' : '—'}</span></div>
     <div class="field"><span class="m">Из розетки, примерно<small>${stats() && stats().loss && stats().loss.known ? 'с вашими средними потерями ' + Math.round((h ? h.loss : stats().loss.all) * 100 - 100) + ' %' : 'потери пока считаем 10 %'}</small></span><span class="num" style="font-family:var(--f-mono);font-weight:700">${h ? '≈ ' + kwh2(h.grid) + ' кВт·ч' : '—'}</span></div>
     <div class="field"><span class="m">Стоимость</span><span class="num" style="font-family:var(--f-mono);font-weight:700">0 ₸</span></div>`;
 }
@@ -966,8 +967,8 @@ function viewCheck() {
     <div class="photos">${photo('before', 'до')}${photo('after', 'после')}</div>
     <div class="card" style="padding:2px 14px">
       <div class="field"><label for="f-date">Дата зарядки</label><input id="f-date" type="datetime-local" value="${S.date}"></div>
-      <div class="field"><label for="f-before">До зарядки</label><input id="f-before" inputmode="decimal" value="${S.slots.before.value !== null ? fmtR(parseNum(S.slots.before.value)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
-      <div class="field"><label for="f-after">После зарядки</label><input id="f-after" inputmode="decimal" value="${S.slots.after.value !== null ? fmtR(parseNum(S.slots.after.value)).replace(/ /g, ' ') : ''}" placeholder="0,0"></div>
+      <div class="field"><label for="f-before">До зарядки</label><input id="f-before" inputmode="decimal" value="${S.slots.before.value !== null ? fmtR(parseNum(S.slots.before.value)).replace(/ /g, ' ') : ''}" placeholder="0.0"></div>
+      <div class="field"><label for="f-after">После зарядки</label><input id="f-after" inputmode="decimal" value="${S.slots.after.value !== null ? fmtR(parseNum(S.slots.after.value)).replace(/ /g, ' ') : ''}" placeholder="0.0"></div>
       <div class="field"><span class="m">Тариф, ₸/кВт·ч</span><button class="tb num" data-act="tariff">${S.summary ? money(S.summary.tariff) : '—'} ${ICON_PEN}</button></div>
       <div class="field"><label for="c-odo">Одометр, км</label><input id="c-odo" inputmode="numeric" value="${S.active ? esc(S.active.odo) : ''}" placeholder="0"></div>
       <div class="field"><label for="c-before">Батарея до, %</label><input id="c-before" inputmode="numeric" value="${S.active ? esc(S.active.before) : ''}" placeholder="0"></div>
@@ -1042,7 +1043,7 @@ function monthsTable(s) {
   const rows = s.months.slice().reverse().map((m) => {
     const sd = monthStartDay(m.key);
     const cons = m.p100 ? `<span class="tripline">${p1(m.p100)} % на 100 км · ${fmt(m.km, 0)} км${m.costPer100 ? ' · ≈ ' + money(m.costPer100) + ' ₸/100 км' : ''}</span>` : '';
-    return `<div class="it"><span class="d">${monthLabel(m.key)}<br><small class="num">≈ ${perDay(m.kwh, monthDays(m.key))} кВт·ч в день${sd > 1 ? ' (с ' + pad(sd) + '.' + m.key.slice(5) + ')' : ''}</small>${cons}</span>
+    return `<div class="it"><span class="d">${monthLabel(m.key)}<br><small class="num">${m.count} ${plural(m.count, 'зарядка', 'зарядки', 'зарядок')}</small><br><small class="num">≈ ${perDay(m.kwh, monthDays(m.key))} кВт·ч в день${sd > 1 ? ' (с ' + pad(sd) + '.' + m.key.slice(5) + ')' : ''}</small>${cons}</span>
     <span class="r num"><b>${kwh2(m.kwh)} кВт·ч</b>${money(m.sum)} ₸</span></div>`; }).join('');
   return `<div class="card list" style="padding:2px 14px"><div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">По месяцам</div>${rows}</div>`;
 }
@@ -1141,7 +1142,7 @@ function sheetHtml() {
   return `<div class="dim" data-act="close"></div>
     <div class="sheet" role="dialog" aria-label="Цена за кВт·ч">
       <div class="grab"></div><h3>Цена за кВт·ч</h3>
-      <label class="price" for="tariff"><input id="tariff" inputmode="decimal" value="${S.summary ? String(S.summary.tariff).replace('.', ',') : ''}"><span>₸ за кВт·ч</span></label>
+      <label class="price" for="tariff"><input id="tariff" inputmode="decimal" value="${S.summary ? String(S.summary.tariff) : ''}"><span>₸ за кВт·ч</span></label>
       <p>Новая цена применится к следующим зарядкам. Прошлые записи в таблице не изменятся.</p>
       <button class="btn" data-act="saveTariff" ${S.busy ? 'disabled' : ''}>${S.busy === 'tariff' ? 'Сохраняю…' : 'Сохранить'}</button>
     </div>`;
@@ -1161,8 +1162,8 @@ function viewerHtml() {
   const title = isSlot ? (S.viewer.key === 'before' ? 'Фото до зарядки' : 'Фото после зарядки') : (t.station || 'Скриншот Voltau');
   const val = (n, f) => (n !== null && n !== undefined && n !== '' && parseNum(n) !== null ? f(parseNum(n)).replace(/ /g, ' ') : '');
   const fields = isSlot
-    ? `<div class="field"><label for="v-val">Показание, кВт·ч</label><input id="v-val" inputmode="decimal" value="${val(t.value, fmtR)}" placeholder="0,00"></div>`
-    : `<div class="field"><label for="v-kwh">Заряжено, кВт·ч</label><input id="v-kwh" inputmode="decimal" value="${val(t.kwh, fmtR)}" placeholder="0,0"></div>
+    ? `<div class="field"><label for="v-val">Показание, кВт·ч</label><input id="v-val" inputmode="decimal" value="${val(t.value, fmtR)}" placeholder="0.00"></div>`
+    : `<div class="field"><label for="v-kwh">Заряжено, кВт·ч</label><input id="v-kwh" inputmode="decimal" value="${val(t.kwh, fmtR)}" placeholder="0.0"></div>
        <div class="field"><label for="v-sum">Оплачено, ₸</label><input id="v-sum" inputmode="decimal" value="${val(t.sum, money)}" placeholder="0"></div>`;
   const boxHtml = box ? `<div class="vbox" style="left:${box[1] / 10}%;top:${box[0] / 10}%;width:${(box[3] - box[1]) / 10}%;height:${(box[2] - box[0]) / 10}%"></div>` : '';
   return `<div class="viewer" role="dialog" aria-label="${esc(title)}">
