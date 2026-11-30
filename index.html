@@ -143,6 +143,8 @@ button.th{position:relative;z-index:2;padding:0}
 .up.warn{border:1.5px solid #e8a317}
 .up .ic,.up .th{width:50px;height:50px;border-radius:12px;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--accent-soft);color:var(--accent)}
 .up .th img{width:100%;height:100%;object-fit:cover}
+.up .gal{margin-top:5px;border:0;border-radius:99px;padding:4px 10px;font:inherit;font-size:.74rem;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.up .gal.ok{background:transparent;color:var(--ok);padding-left:0}
 .up .ic svg{width:24px;height:24px}
 .up .t{font-weight:600}
 .up .s{font-size:.78rem;color:var(--muted)}
@@ -383,6 +385,8 @@ async function process(which, file) {
   slot.status = 'loading'; render();
   try {
     slot.time = await exifTime(file);
+    // Только что снято камерой (файл создан меньше 3 минут назад) — предложим сохранить в галерею.
+    slot.file = file; slot.fresh = Date.now() - (file.lastModified || 0) < 180000;
     slot.dataUrl = await compress(file);
     slot.b64 = slot.dataUrl.split(',')[1];
     render();
@@ -403,6 +407,27 @@ async function process(which, file) {
     slot.upload = uploadPhoto(slot.b64, fileStamp(slot.time || file.lastModified || Date.now()) + (which === 'before' ? ' до.jpg' : ' после.jpg'));
   }
   render();
+}
+
+/**
+ * Сохранить снятое камерой фото в галерею iPhone: системное меню «Поделиться» → «Сохранить изображение».
+ * Telegram не сохраняет снимки с камеры сам. Если меню недоступно — открываем фото, его можно сохранить долгим нажатием.
+ */
+async function saveToGallery(which) {
+  const slot = S.slots[which];
+  if (!slot || !slot.file) return;
+  const f = slot.file, name = fileStamp(slot.time || f.lastModified || Date.now()) + (which === 'before' ? ' до.jpg' : ' после.jpg');
+  const file = new File([f], name, { type: f.type || 'image/jpeg' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      slot.saved = true; render(); return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // закрыли меню — ничего не делаем
+  }
+  toast('Нажмите на фото и удерживайте → «Сохранить в Фото»', 4000);
+  openViewer('slot', which);
 }
 
 /** Фото на Диск заранее. Даёт ссылку или null — тогда фото отправится вместе с записью, как раньше. */
@@ -843,7 +868,8 @@ function slotBtn(which, title) {
   if (s.status === 'loading') { sub = s.dataUrl ? 'Распознаю цифры…' : 'Открываю фото…'; right = '<div class="spin" aria-label="Загрузка"></div>'; }
   else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1) + ' с' : ''); right = `<div class="v num">${fmtR(parseNum(s.value))}</div>`; }
   else if (s.status === 'manual') { sub = s.error || 'Введите вручную'; }
-  return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div></div>${right}
+  const gal = s.fresh && s.file ? (s.saved ? '<div class="gal ok">✓ Сохранено в галерею</div>' : `<button class="gal" data-gal="${which}">Сохранить в галерею</button>`) : '';
+  return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div>${gal}</div>${right}
     <input type="file" accept="image/*" multiple data-pick="${which}" aria-label="${title}"></label>`;
 }
 
@@ -1243,6 +1269,8 @@ function drawBoxes() {
 document.addEventListener('click', (e) => {
   const vw = e.target.closest('[data-view]');
   if (vw && !S.viewer) { e.preventDefault(); const [k, key] = vw.dataset.view.split(':'); openViewer(k, key); return; }
+  const gl = e.target.closest('[data-gal]');
+  if (gl) { e.preventDefault(); saveToGallery(gl.dataset.gal); return; }
   const go = e.target.closest('[data-go]');
   if (go) { S.view = go.dataset.go; render(); return; }
   const pl = e.target.closest('[data-place]');
