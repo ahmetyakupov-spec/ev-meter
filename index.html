@@ -104,6 +104,17 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .total.zhk-total{background:var(--zhk-soft)}
 .paid{font-size:.78rem;color:var(--zhk);font-weight:600;text-align:center;background:var(--surface);border-radius:10px;padding:8px}
 .tag{font-size:.66rem;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px}
+.tag.heat,.clim.heat,.climsum.heat{--cl:#d97757} .tag.cool,.clim.cool,.climsum.cool{--cl:#2f9bd6}
+.tag.heat,.tag.cool{background:color-mix(in srgb,var(--cl) 16%,transparent);color:var(--cl)}
+.clim{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 0;padding:12px 14px;border-radius:14px;text-align:left;font:inherit;color:var(--fg);background:var(--surface);border:1.5px solid var(--line)}
+.clim.on{background:color-mix(in srgb,var(--cl) 13%,var(--surface));border-color:var(--cl)}
+.clim .t{font-weight:600;font-size:.92rem}
+.clim .s{font-size:.75rem;color:var(--muted);line-height:1.35;margin-top:2px}
+.clim .sw{margin-left:auto;flex:none;width:48px;height:28px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}
+.clim .sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.clim.on .sw{background:var(--cl)} .clim.on .sw::after{left:23px}
+.climsum{display:flex;justify-content:space-between;gap:10px;margin-top:6px;padding:9px 14px;border-radius:12px;font-size:.82rem;background:color-mix(in srgb,var(--cl) 13%,transparent)}
+.climsum b{white-space:nowrap}
 .tag.work{background:var(--accent-soft);color:var(--accent)} .tag.zhk{background:var(--zhk-soft);color:var(--zhk)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin-bottom:4px}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
@@ -222,6 +233,7 @@ const S = {
   start: { odo: '', before: '' },          // поля «перед зарядкой»
   afterSoc: '',                            // % батареи после зарядки
   other: { station: '', kwh: '', sum: '' }, // «Другое»: где и сколько
+  climate: false,                          // грел / охлаждал салон, пока машина стояла на зарядке
   confirmCancel: false,
   zhk: [],                 // скриншоты Voltau: { id, dataUrl, b64, status, error, date, kwh, sum, tariff, minutes, station, ms }
   viewer: null,            // открытое на весь экран фото: { kind: 'slot' | 'zhk', key }
@@ -510,6 +522,7 @@ async function saveZhkAll() {
       date: new Date(it.date).getTime(), kwh: parseNum(it.kwh), sum: parseNum(it.sum),
       tariff: parseNum(it.tariff), minutes: it.minutes, url: urls[i], image: urls[i] ? null : it.b64,
       odo: intNum(it.odo), socBefore: intNum(it.socBefore), socAfter: intNum(it.socAfter),
+      climate: it.climate ? season(new Date(it.date).getTime()) : '',
     })) });
     let lastTrip = null;
     r.results.forEach((x) => { if (x.duplicate) dups++; else { saved++; kwh += x.kwh; sum += x.sum; lastTrip = x.trip || lastTrip; } });
@@ -627,12 +640,14 @@ async function save() {
       before: v.before, after: v.after, date: new Date(S.date).getTime() || Date.now(), summary: false,
       urlBefore: ub, urlAfter: ua, imgBefore: ub ? null : sb.b64, imgAfter: ua ? null : sa.b64,
       odo: S.active.odo, socBefore: S.active.before, socAfter: intNum(S.afterSoc),
+      climate: S.climate ? season(new Date(S.date).getTime() || Date.now()) : '',
     });
+    const cms = new Date(S.date).getTime() || Date.now();
     S.slots = { before: blankSlot(), after: blankSlot() };
     endActive();
     S.view = 'main';
     haptic('success');
-    toast('Записано: ' + kwh2(r.kwh) + ' кВт·ч, ' + money(r.sum) + ' ₸' + tripToast(r.trip), 4000);
+    toast('Записано: ' + kwh2(r.kwh) + ' кВт·ч, ' + money(r.sum) + ' ₸' + tripToast(r.trip) + climToast(r, cms), 4500);
     refreshSummary();
   } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
@@ -683,7 +698,7 @@ async function loadActive() {
 function saveActive() { if (S.active) store.set('active', JSON.stringify(S.active)); }
 function endActive() {
   S.active = null; S.afterSoc = ''; S.start = { odo: '', before: '' };
-  S.other = { station: '', kwh: '', sum: '' }; S.confirmCancel = false;
+  S.other = { station: '', kwh: '', sum: '' }; S.confirmCancel = false; S.climate = false;
   store.del('active');
 }
 
@@ -697,6 +712,52 @@ const KWH_PER_PCT = 0.66; // ZEEKR X AWD: 66 кВт·ч полезной ёмк�
 const intNum = (v) => { const n = parseNum(v); return n === null ? null : n; };
 function lastCharge() { return S.summary && S.summary.last; }
 function stats() { return S.summary && S.summary.stats; }
+
+/* ---------- Климат на зарядке: с 1 ноября по 31 марта — обогрев, иначе — охлаждение ---------- */
+const CLIM = {
+  heat: { label: 'Грел салон на зарядке', name: 'обогрев', what: 'На обогрев' },
+  cool: { label: 'Охлаждал салон на зарядке', name: 'охлаждение', what: 'На охлаждение' },
+};
+function season(ms) { const m = new Date(ms || Date.now()).getMonth() + 1; return m >= 11 || m <= 3 ? 'heat' : 'cool'; }
+/** Оценка кВт·ч на климат: из счётчика − в батарею × обычные потери (как на сервере). */
+function climEst(kwh, before, after, place) {
+  const b = intNum(before), a = intNum(after);
+  if (!(kwh > 0) || b === null || a === null || a <= b) return null;
+  const l = (stats() && stats().loss) || {};
+  const f = l[place] || l.all || 1.10;
+  return Math.max(0, Math.round((kwh - (a - b) * KWH_PER_PCT * f) * 100) / 100);
+}
+/** Переключатель «Грел/Охлаждал салон» + оценка. key — 'one' или номер карточки ЖК. */
+function climHtml(key, on, ms, place, kwh, before, after, sum) {
+  const k = season(ms), c = CLIM[k];
+  let extra = '';
+  if (on && place === 'home') extra = `<div class="climsum ${k}">Отмечено. Дома счётчика нет, поэтому кВт·ч на ${c.name} не считаются</div>`;
+  else if (on) {
+    const e = climEst(kwh, before, after, place);
+    extra = e === null ? `<div class="climsum ${k}">${c.what} посчитаю, когда будут кВт·ч и % батареи</div>`
+      : `<div class="climsum ${k}"><span>${c.what}, примерно</span><b class="num">≈ ${kwh2(e)} кВт·ч${sum && kwh > 0 ? ' · ' + money(Math.round(e * sum / kwh)) + ' ₸' : ''}</b></div>`;
+  }
+  return `<button class="clim ${k} ${on ? 'on' : ''}" data-clim="${key}" aria-pressed="${on}">
+      <div><div class="t">${c.label}</div><div class="s">кВт·ч и сумма в таблице не меняются</div></div><span class="sw"></span></button>${extra}`;
+}
+function workClimHtml(v) {
+  const a = S.active; if (!a) return '';
+  return climHtml('one', S.climate, new Date(S.date).getTime() || Date.now(), 'work', v.kwh, a.before, S.afterSoc, v.sum);
+}
+function otherClimHtml() {
+  const a = S.active; if (!a) return '';
+  return climHtml('one', S.climate, Date.now(), a.place, parseNum(S.other.kwh), a.before, S.afterSoc, parseNum(S.other.sum));
+}
+function zhkClimHtml(it, i) {
+  return climHtml(i, !!it.climate, it.date ? new Date(it.date).getTime() : Date.now(), 'zhk', parseNum(it.kwh), it.socBefore, it.socAfter, parseNum(it.sum));
+}
+function climToast(r, ms) { return r && r.climateKwh ? ' · ' + CLIM[season(ms)].name + ' ≈ ' + kwh2(r.climateKwh) + ' кВт·ч' : ''; }
+/** Строка «Обогрев салона» за месяц. */
+function climMonthHtml(c) {
+  return ['heat', 'cool'].filter((k) => c[k] && c[k].count).map((k) => `<div class="climsum ${k}" style="margin-top:8px">
+    <span>${k === 'heat' ? 'Обогрев' : 'Охлаждение'} салона · ${c[k].count} ${plural(c[k].count, 'зарядка', 'зарядки', 'зарядок')}</span>
+    <b class="num">${c[k].kwh ? '≈ ' + fmt(c[k].kwh, 1) + ' кВт·ч · ' + money(Math.round(c[k].sum)) + ' ₸' : '—'}</b></div>`).join('');
+}
 /** Поездка с прошлой зарядки до этой: км, потраченные %, % на 100 км. */
 function tripCalc(odo, before) {
   const l = lastCharge(); odo = intNum(odo); before = intNum(before);
@@ -794,9 +855,10 @@ async function saveOtherPlace() {
     const r = await api('saveOther', {
       place: a.place, date: Date.now(), odo: a.odo, socBefore: a.before, socAfter: intNum(S.afterSoc), summary: false,
       kwh: parseNum(S.other.kwh), sum: parseNum(S.other.sum), station: S.other.station,
+      climate: S.climate ? season(Date.now()) : '',
     });
     endActive(); S.view = 'main'; haptic('success');
-    toast('Записано: ' + (home ? '≈ ' : '') + kwh2(r.kwh) + ' кВт·ч' + (home ? '' : ', ' + money(r.sum) + ' ₸') + tripToast(r.trip), 4000);
+    toast('Записано: ' + (home ? '≈ ' : '') + kwh2(r.kwh) + ' кВт·ч' + (home ? '' : ', ' + money(r.sum) + ' ₸') + tripToast(r.trip) + climToast(r, Date.now()), 4500);
     refreshSummary();
   } catch (e) { haptic('error'); toast(e.message, 4500); }
   S.busy = false; render();
@@ -826,6 +888,7 @@ function monthCard() {
     <div class="row"><span><b class="num">${money(c.sum)} ₸</b></span><span><b>${c.count}</b> ${plural(c.count, 'зарядка', 'зарядки', 'зарядок')}</span>
       <button class="tariff num" data-act="tariff" aria-label="Изменить тариф на работе">${money(s.tariff)} ₸/кВт·ч ${ICON_PEN}</button></div>
     ${placeSplit(c)}
+    ${climMonthHtml(c)}
     </div>`;
 }
 /** Плашки по местам: работа и ЖК всегда, дом и другое — если там заряжались. */
@@ -918,6 +981,7 @@ function viewCheckZhk() {
       <div class="field"><label for="zk-${i}-sa">Батарея после, %</label><input id="zk-${i}-sa" data-zi="${i}" data-zf="socAfter" inputmode="numeric" value="${esc(it.socAfter ?? '')}" placeholder="${SOC_LIMIT}"></div>
       <div class="field"><span class="m">Тариф · время</span><span class="num" style="font-family:var(--f-mono);font-weight:700">${it.tariff ? money(it.tariff) + ' ₸' : '—'} · ${minutesText(it.minutes)}</span></div>
       <div id="zp-${i}">${p ? `<div class="msg err" style="margin:6px 0">${p}</div>` : ''}</div>
+      <div id="zc-${i}" style="margin-bottom:10px">${zhkClimHtml(it, i)}</div>
     </div>`;
   }).join('');
   const anyErr = S.zhk.some(zhkProblems);
@@ -975,6 +1039,7 @@ function viewActiveOther() {
       <div class="field"><label for="o-sum">Оплачено, ₸</label><input id="o-sum" inputmode="decimal" value="${esc(S.other.sum)}" placeholder="0"></div>
     </div>`;
   return `${tabs()}${liveCard()}${socAfterCard()}${est}
+    <div id="o-clim">${otherClimHtml()}</div>
     ${tripHtml(activeTrip(), 'Поездки до этой зарядки')}
     <div class="spacer"></div>
     <button class="btn ${a.place}" id="o-save" data-act="saveOther" ${S.busy || ap.err || !kOk ? 'disabled' : ''}>${S.busy === 'saveOther' ? 'Записываю…' : 'Записать в таблицу'}</button>`;
@@ -1009,6 +1074,7 @@ function viewCheck() {
     <button class="wa" data-act="receipt" ${busy ? 'disabled' : ''}>${S.busy === 'receipt' ? '<div class="spin" style="margin:0"></div>' : ICON_WA} Отправить чек в WhatsApp</button>
     <div class="total" id="total">${totalHtml(v)}</div>
     <div id="ctrip">${workTripHtml(v)}</div>
+    <div id="cclim">${workClimHtml(v)}</div>
     <div class="hint">Нажмите на цифру, чтобы исправить</div>
     <div class="spacer"></div>
     <button class="btn" data-act="save" ${busy || p.err ? 'disabled' : ''}>${S.busy === 'save' ? 'Записываю…' : 'Записать в таблицу'}</button>`;
@@ -1017,7 +1083,7 @@ function workTripHtml(v) {
   const a = S.active; if (!a) return '';
   let html = tripHtml(tripCalc(a.odo, a.before), 'Поездки до этой зарядки');
   const af = intNum(S.afterSoc);
-  if (v.kwh > 0 && af !== null && af > a.before) {
+  if (v.kwh > 0 && af !== null && af > a.before && !S.climate) {
     const loss = v.kwh / ((af - a.before) * KWH_PER_PCT) - 1;
     if (loss > -0.05 && loss < 0.6) html += `<div class="hint num">Потери при зарядке: ${Math.round(Math.max(0, loss) * 100)} % (${kwh2(v.kwh)} кВт·ч на счётчике за ${fmt(af - a.before, 0)} % батареи)</div>`;
   }
@@ -1065,7 +1131,7 @@ function totalsCard(s) {
     <div class="big num">${kwh2(t.kwh)} <small>кВт·ч</small></div>
     <div class="row"><span><b class="num">${money(t.sum)} ₸</b></span>
       <span>в среднем <b class="num">${perDay(t.kwh, totalDays(s))} кВт·ч</b> в день · ${totalDays(s)} ${plural(totalDays(s), 'день', 'дня', 'дней')}</span></div>
-    ${placeSplit(t)}</div>`;
+    ${placeSplit(t)}${climMonthHtml(t)}</div>`;
 }
 
 // Итоги по месяцам: новые сверху.
@@ -1073,7 +1139,8 @@ function monthsTable(s) {
   if (!s.months.length) return '';
   const rows = s.months.slice().reverse().map((m) => {
     const sd = monthStartDay(m.key);
-    const cons = m.p100 ? `<span class="tripline">${p1(m.p100)} % на 100 км · ${fmt(m.km, 0)} км${m.costPer100 ? ' · ≈ ' + money(m.costPer100) + ' ₸/100 км' : ''}</span>` : '';
+    const cons = (m.p100 ? `<span class="tripline">${p1(m.p100)} % на 100 км · ${fmt(m.km, 0)} км${m.costPer100 ? ' · ≈ ' + money(m.costPer100) + ' ₸/100 км' : ''}</span>` : '') +
+      ['heat', 'cool'].filter((k) => m[k] && m[k].kwh).map((k) => `<span class="tripline">${k === 'heat' ? 'обогрев' : 'охлаждение'} ≈ ${fmt(m[k].kwh, 1)} кВт·ч · ${money(Math.round(m[k].sum))} ₸</span>`).join('');
     return `<div class="it"><span class="d">${monthLabel(m.key)}<br><small class="num">${m.count} ${plural(m.count, 'зарядка', 'зарядки', 'зарядок')}</small><br><small class="num">≈ ${perDay(m.kwh, monthDays(m.key))} кВт·ч в день${sd > 1 ? ' (с ' + pad(sd) + '.' + m.key.slice(5) + ')' : ''}</small>${cons}</span>
     <span class="r num"><b>${kwh2(m.kwh)} кВт·ч</b>${money(m.sum)} ₸</span></div>`; }).join('');
   return `<div class="card list" style="padding:2px 14px"><div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">По месяцам</div>${rows}</div>`;
@@ -1100,7 +1167,7 @@ function statsCard(s) {
       ${st.worst && st.eligible > 1 ? `<div class="stat">Худшая поездка · ${dd(st.worst.date)}<b style="color:var(--err)">${p1(st.worst.p100)} %</b></div>` : ''}
       ${st.costPer100 ? `<div class="stat">Стоимость 100 км<b>≈ ${money(st.costPer100)} ₸</b></div>` : ''}
     </div>
-    ${lossCells ? `<div class="k" style="margin-top:10px">Потери при зарядке · по факту</div><div class="statgrid num" style="grid-template-columns:repeat(3,1fr);margin-top:6px">${lossCells}</div>` : ''}
+    ${lossCells ? `<div class="k" style="margin-top:10px">Потери при зарядке · по факту${loss.climateSkipped ? ' · без ' + loss.climateSkipped + ' ' + plural(loss.climateSkipped, 'зарядки', 'зарядок', 'зарядок') + ' с климатом' : ''}</div><div class="statgrid num" style="grid-template-columns:repeat(3,1fr);margin-top:6px">${lossCells}</div>` : ''}
   </div>`;
 }
 /** График % на 100 км по поездкам; пунктир — ваш обычный расход. Без придуманных зон. */
@@ -1159,7 +1226,8 @@ function viewHistory() {
       const sub = r.trip ? `<span class="tripline num">${fmt(r.trip.km, 0)} км · ${fmt(r.before, 0)} → ${fmt(r.after, 0)} %</span>`
         : (r.odo !== null && r.odo !== undefined ? `<span class="tripline num">${fmt(r.before, 0)} → ${fmt(r.after, 0)} % · точка отсчёта</span>` : '');
       const cons = r.trip ? `<span class="tripline num" style="color:var(--fg);font-weight:600">${p1(r.trip.p100)} %/100 км${cmpHtml(r.trip.p100, r.trip.spent)}</span>` : '';
-      return `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place}">${pl.name}</span>${sub}</span><span class="r num"><b>${r.est ? '≈ ' : ''}${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸${cons}</span></div>`; }).join('')
+      const ct = r.climate && CLIM[r.climate] ? `<span class="tag ${r.climate}">${CLIM[r.climate].name}${r.climateKwh ? ' ' + p1(r.climateKwh) : ''}</span>` : '';
+      return `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place}">${pl.name}</span>${ct}${sub}</span><span class="r num"><b>${r.est ? '≈ ' : ''}${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸${cons}</span></div>`; }).join('')
     : '<div class="empty">Записей пока нет</div>';
   return `${tabs()}${statsCard(s)}${tripsChart(s)}${totalsCard(s)}<div class="card">${chart}</div>
     ${monthsTable(s)}
@@ -1269,6 +1337,13 @@ function drawBoxes() {
 document.addEventListener('click', (e) => {
   const vw = e.target.closest('[data-view]');
   if (vw && !S.viewer) { e.preventDefault(); const [k, key] = vw.dataset.view.split(':'); openViewer(k, key); return; }
+  const cl = e.target.closest('[data-clim]');
+  if (cl) {
+    const k = cl.dataset.clim;
+    if (k === 'one') S.climate = !S.climate; else { const it = S.zhk[Number(k)]; if (it) it.climate = !it.climate; }
+    try { tg.HapticFeedback.selectionChanged(); } catch (err) {}
+    render(); return;
+  }
   const gl = e.target.closest('[data-gal]');
   if (gl) { e.preventDefault(); saveToGallery(gl.dataset.gal); return; }
   const go = e.target.closest('[data-go]');
@@ -1329,6 +1404,7 @@ document.addEventListener('input', (e) => {
     $('#ztotal').innerHTML = zhkTotalHtml(kwh, sum);
     const zp = $('#zp-' + zi), pr = zhkProblems(it);
     if (zp) zp.innerHTML = pr ? `<div class="msg err" style="margin:6px 0">${pr}</div>` : '';
+    const zc = $('#zc-' + zi); if (zc) zc.innerHTML = zhkClimHtml(it, Number(zi));
     if (Number(zi) === 0) $('#ztrip').innerHTML = tripHtml(tripCalc(it.odo, it.socBefore), 'Поездки до этой зарядки');
     const btn = document.querySelector('[data-act="saveZhk"]');
     if (btn) btn.disabled = !!S.busy || S.zhk.some(zhkProblems);
@@ -1369,6 +1445,7 @@ document.addEventListener('input', (e) => {
   const v = values(), p = problems(v);
   $('#total').innerHTML = totalHtml(v);
   $('#ctrip').innerHTML = workTripHtml(v);
+  $('#cclim').innerHTML = workClimHtml(v);
   $('#problem').innerHTML = p.err ? `<div class="msg err">${p.err}</div>` : p.warn ? `<div class="msg warn">${p.warn}</div>` : '';
   const saveBtn = document.querySelector('[data-act="save"]');
   if (saveBtn) saveBtn.disabled = !!p.err || !!S.busy;
@@ -1380,6 +1457,7 @@ function updateOtherUi() {
   const kOk = a.place === 'home' || (parseNum(S.other.kwh) > 0 && parseNum(S.other.sum) !== null);
   const est = $('#h-est'); if (est) est.innerHTML = homeEstHtml(homeKwh());
   const b = $('#o-save'); if (b) b.disabled = !!S.busy || !!ap.err || !kOk;
+  const oc = $('#o-clim'); if (oc) oc.innerHTML = otherClimHtml();
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'tariff') saveTariff(); });
 
