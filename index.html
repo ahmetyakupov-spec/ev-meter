@@ -1321,6 +1321,7 @@ function render() {
     return;
   }
   const keepFocus = document.activeElement && document.activeElement.id;
+  const oldT = $('#tariff'), typed = oldT && oldT.value; // набранная цена не теряется при обновлении экрана
   let html = S.view === 'check' ? viewCheck() : S.view === 'checkZhk' ? viewCheckZhk() : S.view === 'history' ? viewHistory() : viewMain();
   app.innerHTML = html + sheetHtml() + viewerHtml();
   if (S.view === 'check') drawBoxes();
@@ -1329,7 +1330,12 @@ function render() {
     const img = document.querySelector('#vwrap img');
     if (img) img.complete ? centerViewer() : img.addEventListener('load', centerViewer, { once: true });
   }
-  if (S.sheet && keepFocus !== 'tariff') { const t = $('#tariff'); if (t) setTimeout(() => t.focus(), 50); }
+  const t = S.sheet && $('#tariff');
+  if (t) {
+    if (typed && typed !== oldT.defaultValue) t.value = typed;
+    // фокус сразу, без задержки: иначе iPhone не откроет клавиатуру
+    if (!oldT || (keepFocus === 'tariff' && !S.busy)) t.focus();
+  }
 }
 
 function drawBoxes() {
@@ -1476,6 +1482,13 @@ function updateOtherUi() {
   const oc = $('#o-clim'); if (oc) oc.innerHTML = otherClimHtml();
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'tariff') saveTariff(); });
+// старая цена сразу выделена: новая печатается поверх, стирать не нужно
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (t.id !== 'tariff' || t.value !== t.defaultValue) return;
+  const all = () => { if (document.activeElement === t && t.value === t.defaultValue) t.setSelectionRange(0, t.value.length); };
+  all(); setTimeout(all, 60); // второй раз — после касания: iPhone сам ставит курсор
+});
 
 if (tg) {
   tg.ready(); tg.expand();
