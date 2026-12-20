@@ -38,8 +38,8 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body
 .app{max-width:520px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;min-height:100vh;min-height:100dvh}
 /* приложение на экране iPhone (без Telegram): кнопка не уходит под край и полоску «домой» */
 @media (display-mode: standalone){.app{padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px),20px))}}
-/* при прокрутке содержимое не просвечивает под часами и батареей */
-@media (display-mode: standalone){body::before{content:"";position:fixed;left:0;right:0;top:-80px;height:calc(80px + env(safe-area-inset-top,0px));background:var(--bg);z-index:5;pointer-events:none}}
+/* прокручивается сама .app, а не страница: содержимое не заезжает под часы и батарею */
+@media (display-mode: standalone){.app{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}.app>*{flex-shrink:0}}
 .num{font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
@@ -627,7 +627,7 @@ async function loadSummary() {
 function goCheck() {
   const t = S.slots.before.time || S.slots.after.time || Date.now();
   S.date = toLocalInput(t);
-  S.view = 'check'; render(); window.scrollTo(0, 0);
+  S.view = 'check'; render(); toTop();
 }
 
 async function sendReceipt() {
@@ -851,7 +851,7 @@ function startCharge() {
   if (p.err) { toast(p.err); return; }
   S.active = { place: S.place, odo: Math.round(intNum(S.start.odo)), before: intNum(S.start.before), startedAt: Date.now() };
   S.afterSoc = ''; S.confirmCancel = false;
-  saveActive(); haptic('success'); render(); window.scrollTo(0, 0);
+  saveActive(); haptic('success'); render(); toTop();
 }
 
 function tripToast(t) { return t ? ' · ' + p1(t.p100) + ' %/100 км' : ''; }
@@ -1314,6 +1314,8 @@ function centerViewer() {
   c.scrollTop = ((b[0] + b[2]) / 2000) * w.clientHeight - c.clientHeight / 2;
 }
 
+function toTop() { window.scrollTo(0, 0); $('#app').scrollTop = 0; }
+
 function render() {
   const app = $('#app');
   if (!API || !AUTH) {
@@ -1369,7 +1371,7 @@ document.addEventListener('click', (e) => {
   const gl = e.target.closest('[data-gal]');
   if (gl) { e.preventDefault(); saveToGallery(gl.dataset.gal); return; }
   const go = e.target.closest('[data-go]');
-  if (go) { S.view = go.dataset.go; render(); return; }
+  if (go) { S.view = go.dataset.go; render(); toTop(); return; }
   const pl = e.target.closest('[data-place]');
   if (pl) { if (S.active) return; S.place = pl.dataset.place; try { localStorage.setItem('place', S.place); } catch (err) {} render(); return; }
   const zd = e.target.closest('[data-zdel]');
@@ -1388,7 +1390,7 @@ document.addEventListener('click', (e) => {
     // первая зарядка в списке — та, что начата: одометр и % берём из неё
     const f = S.zhk[0], a = S.active, empty = (v) => v === null || v === undefined || v === '';
     if (f && a) { if (empty(f.odo)) f.odo = a.odo; if (empty(f.socBefore)) f.socBefore = a.before; if (empty(f.socAfter)) f.socAfter = S.afterSoc; }
-    S.view = 'checkZhk'; render(); window.scrollTo(0, 0);
+    S.view = 'checkZhk'; render(); toTop();
   }
   else if (act === 'start') startCharge();
   else if (act === 'cancel') { S.confirmCancel = true; render(); }
