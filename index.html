@@ -38,6 +38,8 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body
 .app{max-width:520px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;min-height:100vh;min-height:100dvh}
 /* приложение на экране iPhone (без Telegram): кнопка не уходит под край и полоску «домой» */
 @media (display-mode: standalone){.app{padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px),20px))}}
+/* при прокрутке содержимое не просвечивает под часами и батареей */
+@media (display-mode: standalone){body::before{content:"";position:fixed;left:0;right:0;top:-80px;height:calc(80px + env(safe-area-inset-top,0px));background:var(--bg);z-index:5;pointer-events:none}}
 .num{font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
