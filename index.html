@@ -1191,7 +1191,8 @@ function monthsTable(s) {
 }
 
 /**
- * Пробег по дням. Одометр вписывается только при зарядке, поэтому километры между зарядками
+ * Одометр и пробег по дням. Показания — из последних 12 зарядок (recent), у более старых дней только пробег.
+ * Одометр вписывается только при зарядке, поэтому километры между зарядками
  * относятся ко дню зарядки; если перед этим были дни без зарядок — так и пишем («за 2 дня»).
  */
 const DAYS_SHOWN = 7;
@@ -1209,17 +1210,18 @@ function kmDays(trips) {
   return list.reverse();
 }
 function daysTable(s) {
-  const days = kmDays(s.trips);
+  const days = kmDays(s.trips), odo = {};
+  (s.recent || []).forEach((x) => { const k = dayStart(x.date); if (x.odo) odo[k] = Math.max(odo[k] || 0, x.odo); });
   if (!days.length) return '';
   const km = days.reduce((a, d) => a + d.km, 0), n = days.reduce((a, d) => a + d.span, 0);
   const rows = (S.daysAll ? days : days.slice(0, DAYS_SHOWN)).map((d) => {
     const wd = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date(d.ms).getDay()];
     return `<div class="it"><span class="d">${dd(d.ms)}, ${wd}${d.span > 1 ? `<br><small class="num">за ${d.span} ${plural(d.span, 'день', 'дня', 'дней')}: накануне не заряжались</small>` : ''}</span>
-      <span class="r num"><b>${fmt(d.km, 0)} км</b>${p1(d.spent / d.km * 100)} %/100 км</span></div>`; }).join('');
+      <span class="r num"><b>${odo[d.ms] ? fmt(odo[d.ms], 0) + ' км' : '—'}</b>+${fmt(d.km, 0)} км · ${p1(d.spent / d.km * 100)} %/100</span></div>`; }).join('');
   return `<div class="card list" style="padding:2px 14px 10px">
-    <div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">Пробег по дням · в среднем ≈ ${fmt(km / n, 0)} км в день</div>${rows}
+    <div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">Одометр по дням · в среднем ≈ ${fmt(km / n, 0)} км в день</div>${rows}
     ${days.length > DAYS_SHOWN ? `<button class="linkbtn" data-act="days" style="margin-top:8px">${S.daysAll ? 'Свернуть' : 'Показать все дни (' + days.length + ')'}</button>` : ''}
-    <div class="hint" style="text-align:left;margin-top:8px">Пробег считается от зарядки до зарядки и записан в день зарядки</div></div>`;
+    <div class="hint" style="text-align:left;margin-top:8px">Крупно — одометр на последней зарядке дня, «+» — пробег с прошлой зарядки</div></div>`;
 }
 
 /** Ваша статистика расхода — только из записей. */
@@ -1303,7 +1305,8 @@ function viewHistory() {
         : (r.odo !== null && r.odo !== undefined ? `<span class="tripline num">${fmt(r.before, 0)} → ${fmt(r.after, 0)} % · точка отсчёта</span>` : '');
       const cons = r.trip ? `<span class="tripline num" style="color:var(--fg);font-weight:600">${p1(r.trip.p100)} %/100 км${cmpHtml(r.trip.p100, r.trip.spent)}</span>` : '';
       const ct = r.climate && CLIM[r.climate] ? `<span class="tag ${r.climate}">${CLIM[r.climate].name}${r.climateKwh ? ' ' + p1(r.climateKwh) : ''}</span>` : '';
-      return `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place}">${pl.name}</span>${ct}${sub}</span><span class="r num"><b>${r.est ? '≈ ' : ''}${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸${cons}</span></div>`; }).join('')
+      const od = r.odo ? `<span class="tripline num">одометр ${fmt(r.odo, 0)} км</span>` : '';
+      return `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place}">${pl.name}</span>${ct}${od}${sub}</span><span class="r num"><b>${r.est ? '≈ ' : ''}${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸${cons}</span></div>`; }).join('')
     : '<div class="empty">Записей пока нет</div>';
   return `${tabs()}${statsCard(s)}${tripsChart(s)}${totalsCard(s)}<div class="card">${chart}</div>
     ${daysTable(s)}
