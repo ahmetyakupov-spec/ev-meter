@@ -130,16 +130,19 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.72rem;color:var(--muted);margin-bottom:4px}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
 /* просмотр фото на весь экран со сверкой и правкой цифр */
-.viewer{position:fixed;inset:0;z-index:30;background:#0b0f14;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.viewer{position:fixed;inset:0;z-index:30;background:#0b0f14;box-shadow:0 0 0 100vmax #0b0f14;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 .vtop{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;padding:10px 14px;font-weight:600;font-size:.92rem}
 .vtop button{color:#fff;background:rgba(255,255,255,.12);border-radius:10px;padding:7px 12px;font-size:.85rem}
-.vimg{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.vbody{flex:1;min-height:0;position:relative}
+/* фото прокручивается под панелью с цифрами; сама панель стоит на месте */
+.vimg{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:var(--vp,170px)}
 .vwrap{position:relative;width:100%;margin:0 auto}
 .vwrap.zoom{width:300%}
 .vwrap img{display:block;width:100%;height:auto}
 .vwrap .vbox{position:absolute;border:2.5px solid #e8a317;border-radius:4px;pointer-events:none}
-.vpanel{background:var(--surface);padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;display:flex;flex-direction:column;gap:6px}
+.vpanel{position:absolute;left:0;right:0;bottom:0;z-index:1;box-shadow:0 -6px 20px rgba(0,0,0,.35);background:var(--surface);padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;display:flex;flex-direction:column;gap:6px}
 .vpanel .field input{width:150px}
+.viewer.kb .vpanel{padding:4px 14px 10px} .viewer.kb .vpanel .hint{display:none} .viewer.kb .vpanel .btn{padding:10px}
 .th,.ph[data-view],.zi img,.zhead img{cursor:zoom-in}
 button.th{position:relative;z-index:2;padding:0}
 .seg{display:flex;background:var(--surface);border-radius:12px;padding:3px}
@@ -228,6 +231,7 @@ button.th{position:relative;z-index:2;padding:0}
 </head>
 <body>
 <div class="app" id="app"></div>
+<div id="vroot"></div>
 
 <script>
 'use strict';
@@ -410,6 +414,9 @@ function recognizeRace(b64, kind) {
   });
 }
 
+/** Показание вписано вручную: распознавание его не перезаписывает. */
+function typedByHand(slot) { return !!(slot.ed && slot.ed['v-val']) && parseNum(slot.value) !== null; }
+
 async function process(which, file) {
   const slot = S.slots[which] = blankSlot();
   slot.status = 'loading'; render();
@@ -419,24 +426,30 @@ async function process(which, file) {
     slot.file = file; slot.fresh = Date.now() - (file.lastModified || 0) < 180000;
     slot.dataUrl = await compress(file);
     slot.b64 = slot.dataUrl.split(',')[1];
-    render();
+    // Пока человек проверяет цифры, фото уже уходит на Диск — запись потом занимает секунду.
+    slot.startUpload = () => {
+      if (!slot.upload && S.slots[which] === slot) slot.upload = uploadPhoto(slot.b64, fileStamp(slot.time || file.lastModified || Date.now()) + (which === 'before' ? ' до.jpg' : ' после.jpg'));
+    };
+    renderKeep();
     const t0 = Date.now();
     const r = await recognizeRace(slot.b64);
     slot.ms = Date.now() - t0;
     slot.lite = r.pass === 'запасная модель';
-    slot.value = r.reading; slot.box = r.box;
+    slot.box = r.box;
+    if (typedByHand(slot)) { slot.status = 'done'; slot.error = null; }
+    else {
+    slot.value = r.reading;
     slot.status = r.reading === null ? 'manual' : (r.confidence === 'low' ? 'warn' : 'done');
     if (slot.status !== 'done') slot.error = r.reading === null ? 'Цифры не прочитаны, введите вручную' : 'Проверьте цифры';
     if (slot.status === 'done' && slot.lite) { slot.status = 'warn'; slot.error = 'Google был перегружен, прочитано запасной моделью — проверьте цифры'; }
+    }
   } catch (e) {
-    slot.status = slot.dataUrl ? 'manual' : 'empty';
-    slot.error = e.message;
+    if (typedByHand(slot)) { slot.status = 'done'; slot.error = null; }
+    else { slot.status = slot.dataUrl ? 'manual' : 'empty'; slot.error = e.message; }
   }
-  // Пока человек проверяет цифры, фото уже уходит на Диск — запись потом занимает секунду.
-  if (slot.b64 && S.slots[which] === slot) {
-    slot.upload = uploadPhoto(slot.b64, fileStamp(slot.time || file.lastModified || Date.now()) + (which === 'before' ? ' до.jpg' : ' после.jpg'));
-  }
-  render();
+  if (S.slots[which] !== slot) return; // фото уже заменили или зарядку записали
+  if (slot.startUpload) slot.startUpload();
+  renderKeep();
 }
 
 /**
@@ -495,13 +508,16 @@ async function processZhk(item, file) {
   try {
     item.dataUrl = await compress(file, 1600);
     item.b64 = item.dataUrl.split(',')[1];
-    render();
+    renderKeep();
     const t0 = Date.now();
     const r = await recognizeRace(item.b64, 'zhk');
     item.ms = Date.now() - t0;
-    item.kwh = r.kwh; item.sum = r.sum; item.tariff = r.tariff; item.minutes = r.minutes; item.station = r.station || '';
+    const ed = item.ed || {}; // вписанное вручную не трогаем
+    if (!ed['v-kwh']) item.kwh = r.kwh;
+    if (!ed['v-sum']) item.sum = r.sum;
+    item.tariff = r.tariff; item.minutes = r.minutes; item.station = r.station || '';
     item.date = r.date ? toLocalInput(r.date) : toLocalInput(file.lastModified || Date.now());
-    item.status = r.kwh === null ? 'manual' : (r.confidence === 'low' || r.pass === 'запасная модель' ? 'warn' : 'done');
+    item.status = ed['v-kwh'] && parseNum(item.kwh) !== null ? 'done' : r.kwh === null ? 'manual' : (r.confidence === 'low' || r.pass === 'запасная модель' ? 'warn' : 'done');
     if (item.status === 'manual') item.error = 'Не похоже на карточку зарядки. Введите данные вручную или удалите.';
     else if (item.status === 'warn') item.error = 'Проверьте данные';
   } catch (e) {
@@ -512,7 +528,7 @@ async function processZhk(item, file) {
     const t = item.date ? new Date(item.date).getTime() : (file.lastModified || Date.now());
     item.upload = uploadPhoto(item.b64, fileStamp(t || Date.now()) + ' ЖК скриншот.jpg');
   }
-  render();
+  renderKeep();
 }
 
 function zhkProblems(it) {
@@ -969,7 +985,7 @@ function slotBtn(which, title) {
   const thumb = s.dataUrl ? `<button class="th" data-view="slot:${which}" aria-label="Открыть фото"><img src="${s.dataUrl}" alt=""></button>` : `<div class="ic">${ICON_CAM}</div>`;
   let sub = 'Выбрать из галереи', right = '';
   if (s.status === 'loading') { sub = s.dataUrl ? 'Распознаю цифры…' : 'Открываю фото…'; right = '<div class="spin" aria-label="Загрузка"></div>'; }
-  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1) + ' с' : ''); right = `<div class="v num">${fmtR(parseNum(s.value))}</div>`; }
+  else if (s.status === 'done' || s.status === 'warn') { sub = s.status === 'warn' ? s.error : typedByHand(s) ? 'Введено вручную' : 'Распознано' + (s.ms ? ' за ' + (s.ms / 1000).toFixed(1) + ' с' : ''); right = `<div class="v num">${fmtR(parseNum(s.value))}</div>`; }
   else if (s.status === 'manual') { sub = s.error || 'Введите вручную'; }
   const gal = s.fresh && s.file ? (s.saved ? '<div class="gal ok">✓ Сохранено в галерею</div>' : `<button class="gal" data-gal="${which}">Сохранить в галерею</button>`) : '';
   return `<label class="up ${cls}">${thumb}<div><div class="t">${title}</div><div class="s">${esc(sub)}</div>${gal}</div>${right}
@@ -1347,10 +1363,10 @@ function viewerHtml() {
   const boxHtml = box ? `<div class="vbox" style="left:${box[1] / 10}%;top:${box[0] / 10}%;width:${(box[3] - box[1]) / 10}%;height:${(box[2] - box[0]) / 10}%"></div>` : '';
   return `<div class="viewer" role="dialog" aria-label="${esc(title)}">
     <div class="vtop"><span>${esc(title)}</span><button data-act="vzoom">${S.vzoom ? '− Уменьшить' : '+ Увеличить'}</button></div>
-    <div class="vimg" id="vimg"><div class="vwrap ${S.vzoom ? 'zoom' : ''}" id="vwrap" data-act="vzoom"><img src="${t.dataUrl}" alt="">${boxHtml}</div></div>
-    <div class="vpanel">${fields}
+    <div class="vbody"><div class="vimg" id="vimg"><div class="vwrap ${S.vzoom ? 'zoom' : ''}" id="vwrap" data-act="vzoom"><img src="${t.dataUrl}" alt="">${boxHtml}</div></div>
+    <div class="vpanel" id="vpanel">${fields}
       <div class="hint">Сверьте цифры с фото. Нажмите на фото, чтобы увеличить или уменьшить</div>
-      <button class="btn${isSlot ? '' : ' zhk'}" data-act="vclose">Готово</button></div>
+      <button class="btn${isSlot ? '' : ' zhk'}" data-act="vclose">Готово</button></div></div>
   </div>`;
 }
 
@@ -1364,9 +1380,11 @@ function openViewer(kind, key) {
 
 function closeViewer() {
   const t = viewerTarget(), isSlot = S.viewer && S.viewer.kind === 'slot';
-  if (t && isSlot && parseNum(t.value) !== null && t.status !== 'loading') { t.status = 'done'; t.error = null; }
+  // цифры вписаны вручную — распознавания можно не ждать
+  if (t && isSlot && parseNum(t.value) !== null && (t.status !== 'loading' || typedByHand(t))) { t.status = 'done'; t.error = null; if (t.startUpload) t.startUpload(); }
   if (t && !isSlot && parseNum(t.kwh) !== null && t.status !== 'loading') { t.status = 'done'; t.error = null; }
   S.viewer = null; S.vzoom = false; render();
+  if (matchMedia('(display-mode: standalone)').matches) window.scrollTo(0, 0); // вернуть экран после клавиатуры
 }
 
 // при увеличении прокручиваем так, чтобы рамка с цифрами была в центре экрана
@@ -1375,7 +1393,55 @@ function centerViewer() {
   if (!c || !w || !S.vzoom) return;
   const b = S.viewer.kind === 'slot' && t && t.box ? t.box : [400, 400, 600, 600];
   c.scrollLeft = ((b[1] + b[3]) / 2000) * w.clientWidth - c.clientWidth / 2;
-  c.scrollTop = ((b[0] + b[2]) / 2000) * w.clientHeight - c.clientHeight / 2;
+  const panel = $('#vpanel') ? $('#vpanel').offsetHeight : 0; // цифры — в центре части, не закрытой панелью
+  c.scrollTop = ((b[0] + b[2]) / 2000) * w.clientHeight - (c.clientHeight - panel) / 2;
+}
+
+/**
+ * Просмотр фото обновляется отдельно от экрана: пока он открыт, поле ввода не пересоздаётся —
+ * клавиатура и набранные цифры не теряются, даже если в этот момент закончилось распознавание.
+ */
+function renderViewer() {
+  const root = $('#vroot'), t = viewerTarget();
+  if (!t) { root.innerHTML = ''; root.dataset.key = ''; return; }
+  const key = S.viewer.kind + ':' + S.viewer.key, zoom = String(S.vzoom);
+  if (root.dataset.key !== key) {
+    root.innerHTML = viewerHtml(); root.dataset.key = key; root.dataset.zoom = zoom;
+    fitViewer();
+    const img = document.querySelector('#vwrap img');
+    if (img) img.complete ? centerViewer() : img.addEventListener('load', centerViewer, { once: true });
+    return;
+  }
+  const next = document.createElement('div'); next.innerHTML = viewerHtml();
+  next.querySelectorAll('input').forEach((n) => { const o = $('#' + n.id); if (o && !(t.ed && t.ed[o.id])) o.value = n.value; });
+  const box = root.querySelector('.vbox'), nb = next.querySelector('.vbox');
+  if (box) box.remove(); if (nb) $('#vwrap').appendChild(nb);
+  if (root.dataset.zoom !== zoom) {
+    root.dataset.zoom = zoom;
+    $('#vwrap').classList.toggle('zoom', S.vzoom);
+    root.querySelector('.vtop button').textContent = S.vzoom ? '− Уменьшить' : '+ Увеличить';
+    centerViewer();
+  }
+}
+/** Клавиатура iPhone сдвигает страницу целиком — держим просмотр ровно в видимой части экрана. */
+function fitViewer() {
+  const v = document.querySelector('.viewer'); if (!v) return;
+  const vv = window.visualViewport, full = document.documentElement.clientHeight;
+  const kb = !!vv && vv.scale < 1.05 && full - vv.height > 120;
+  v.style.top = kb ? vv.offsetTop + 'px' : ''; v.style.bottom = kb ? 'auto' : ''; v.style.height = kb ? vv.height + 'px' : '';
+  const was = v.classList.contains('kb'); v.classList.toggle('kb', kb);
+  $('#vimg').style.setProperty('--vp', $('#vpanel').offsetHeight + 'px');
+  if (was !== kb) centerViewer();
+}
+if (window.visualViewport) ['resize', 'scroll'].forEach((e) => window.visualViewport.addEventListener(e, fitViewer));
+
+/** Обновить экран, не выбивая человека из поля, в котором он сейчас печатает. */
+function renderKeep() {
+  const a = document.activeElement, id = a && a.id && a.tagName === 'INPUT' && $('#app').contains(a) && a.id !== 'tariff' ? a.id : null;
+  const val = id && a.value; let pos = null; try { pos = id && a.selectionStart; } catch (e) {}
+  render();
+  const n = id && $('#' + id);
+  if (n) { n.value = val; n.focus({ preventScroll: true }); try { if (pos !== null) n.setSelectionRange(pos, pos); } catch (e) {} }
 }
 
 function toTop() { window.scrollTo(0, 0); $('#app').scrollTop = 0; }
@@ -1389,13 +1455,10 @@ function render() {
   const keepFocus = document.activeElement && document.activeElement.id;
   const oldT = $('#tariff'), typed = oldT && oldT.value; // набранная цена не теряется при обновлении экрана
   let html = S.view === 'check' ? viewCheck() : S.view === 'checkZhk' ? viewCheckZhk() : S.view === 'history' ? viewHistory() : viewMain();
-  app.innerHTML = html + sheetHtml() + viewerHtml();
+  app.innerHTML = html + sheetHtml();
+  renderViewer();
   if (S.view === 'check') drawBoxes();
   if (S.view === 'check' || S.view === 'checkZhk' || S.viewer) tg.BackButton.show(); else tg.BackButton.hide();
-  if (S.viewer) {
-    const img = document.querySelector('#vwrap img');
-    if (img) img.complete ? centerViewer() : img.addEventListener('load', centerViewer, { once: true });
-  }
   const t = S.sheet && $('#tariff');
   if (t) {
     if (typed && typed !== oldT.defaultValue) t.value = typed;
@@ -1479,6 +1542,7 @@ document.addEventListener('input', (e) => {
   // поля в просмотре фото: правка сразу попадает в данные, экран не перерисовываем, чтобы не сбить ввод
   if (e.target.id === 'v-val' || e.target.id === 'v-kwh' || e.target.id === 'v-sum') {
     const t = viewerTarget(); if (!t) return;
+    (t.ed = t.ed || {})[e.target.id] = e.target.value.trim() !== '';
     if (e.target.id === 'v-val') t.value = e.target.value;
     else if (e.target.id === 'v-kwh') t.kwh = e.target.value;
     else t.sum = e.target.value;
@@ -1526,8 +1590,7 @@ document.addEventListener('input', (e) => {
     if (n !== null) { S.active[id === 'c-odo' ? 'odo' : 'before'] = id === 'c-odo' ? Math.round(n) : n; saveActive(); }
   }
   else if (id === 'c-after') S.afterSoc = e.target.value;
-  else if (id === 'f-before') S.slots.before.value = e.target.value;
-  else if (id === 'f-after') S.slots.after.value = e.target.value;
+  else if (id === 'f-before' || id === 'f-after') { const sl = S.slots[id.slice(2)]; sl.value = e.target.value; sl.ed = { 'v-val': true }; }
   else if (id === 'f-date') S.date = e.target.value;
   else return;
   // обновляем итог и предупреждения без полной перерисовки, чтобы не сбивать ввод
