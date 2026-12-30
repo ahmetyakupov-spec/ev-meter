@@ -259,6 +259,7 @@ const S = {
   slots: { before: blankSlot(), after: blankSlot() },
   date: null,
   sheet: false,
+  daysAll: false,          // «Пробег по дням»: показать все дни
   busy: false,
 };
 function blankSlot() { return { dataUrl: null, b64: null, time: null, value: null, box: null, status: 'empty', error: null }; }
@@ -1189,6 +1190,38 @@ function monthsTable(s) {
   return `<div class="card list" style="padding:2px 14px"><div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">По месяцам</div>${rows}</div>`;
 }
 
+/**
+ * Пробег по дням. Одометр вписывается только при зарядке, поэтому километры между зарядками
+ * относятся ко дню зарядки; если перед этим были дни без зарядок — так и пишем («за 2 дня»).
+ */
+const DAYS_SHOWN = 7;
+function dayStart(ms) { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+function kmDays(trips) {
+  const by = new Map();
+  (trips || []).forEach((t) => {
+    const k = dayStart(t.date), d = by.get(k) || { ms: k, km: 0, spent: 0, n: 0 };
+    d.km += t.km; d.spent += t.spent; d.n++; by.set(k, d);
+  });
+  const list = [...by.values()].sort((a, b) => a.ms - b.ms);
+  list.forEach((d, i) => { d.span = i ? Math.round((d.ms - list[i - 1].ms) / 864e5) : 1; });
+  // сервер отдаёт последние 30 поездок: самый старый день мог попасть не целиком
+  if ((trips || []).length >= 30) list.shift();
+  return list.reverse();
+}
+function daysTable(s) {
+  const days = kmDays(s.trips);
+  if (!days.length) return '';
+  const km = days.reduce((a, d) => a + d.km, 0), n = days.reduce((a, d) => a + d.span, 0);
+  const rows = (S.daysAll ? days : days.slice(0, DAYS_SHOWN)).map((d) => {
+    const wd = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date(d.ms).getDay()];
+    return `<div class="it"><span class="d">${dd(d.ms)}, ${wd}${d.span > 1 ? `<br><small class="num">за ${d.span} ${plural(d.span, 'день', 'дня', 'дней')}: накануне не заряжались</small>` : ''}</span>
+      <span class="r num"><b>${fmt(d.km, 0)} км</b>${p1(d.spent / d.km * 100)} %/100 км</span></div>`; }).join('');
+  return `<div class="card list" style="padding:2px 14px 10px">
+    <div class="k" style="font-size:.75rem;color:var(--muted);padding-top:10px">Пробег по дням · в среднем ≈ ${fmt(km / n, 0)} км в день</div>${rows}
+    ${days.length > DAYS_SHOWN ? `<button class="linkbtn" data-act="days" style="margin-top:8px">${S.daysAll ? 'Свернуть' : 'Показать все дни (' + days.length + ')'}</button>` : ''}
+    <div class="hint" style="text-align:left;margin-top:8px">Пробег считается от зарядки до зарядки и записан в день зарядки</div></div>`;
+}
+
 /** Ваша статистика расхода — только из записей. */
 function statsCard(s) {
   const st = s.stats;
@@ -1273,6 +1306,7 @@ function viewHistory() {
       return `<div class="it"><span class="d">${dd(r.date)}<span class="tag ${r.place}">${pl.name}</span>${ct}${sub}</span><span class="r num"><b>${r.est ? '≈ ' : ''}${kwh2(r.kwh)} кВт·ч</b>${money(r.sum)} ₸${cons}</span></div>`; }).join('')
     : '<div class="empty">Записей пока нет</div>';
   return `${tabs()}${statsCard(s)}${tripsChart(s)}${totalsCard(s)}<div class="card">${chart}</div>
+    ${daysTable(s)}
     ${monthsTable(s)}
     <div class="card list" style="padding:2px 14px">${list}</div>
     <div class="spacer"></div>
@@ -1426,6 +1460,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'saveOther') saveOtherPlace();
   else if (act === 'saveZhk') saveZhkAll();
   else if (act === 'tariff') { S.sheet = true; render(); }
+  else if (act === 'days') { S.daysAll = !S.daysAll; render(); }
   else if (act === 'close') { S.sheet = false; render(); }
   else if (act === 'saveTariff') saveTariff();
   else if (act === 'receipt') sendReceipt();
